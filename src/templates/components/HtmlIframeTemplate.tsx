@@ -229,10 +229,13 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
                     el.textContent = cleanHeading;
                   }
                 } else if (key === 'heroTitle' && htmlSrc?.includes('janamdin-mubarak')) {
-                  const words = val.trim().split(/\s+/);
+                  const words = val.trim().split(/\s+/).filter(Boolean);
                   if (words.length > 1) {
-                    el.innerHTML = words.map((w) => `<span>${w}</span>`).join('');
-                  } else {
+                    const nextHtml = words.map((w) => `<span>${w}</span>`).join('');
+                    if (el.innerHTML !== nextHtml) {
+                      el.innerHTML = nextHtml;
+                    }
+                  } else if (el.textContent !== val) {
                     el.textContent = val;
                   }
                 } else if (key === 'heroGreeting' && htmlSrc?.includes('alex-3d')) {
@@ -693,23 +696,69 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
           }
 
           // 13) Janamdin Mubarak (जन्मदिन मुबारक)
+          const customHandledKeys = new Set<string>();
           if (htmlSrc?.includes('janamdin-mubarak-hindi')) {
+            const syncMultiLineVerse = (groupSelector: string, key: string, val: string | undefined) => {
+              customHandledKeys.add(key);
+              if (val === undefined) return;
+              const spans = Array.from(doc.querySelectorAll<HTMLElement>(`${groupSelector} .big.st`));
+              if (spans.length === 0) return;
+
+              const normalize = (s: string) => s.trim().replace(/\s+/g, ' ');
+              const currentCombined = normalize(spans.map((s) => s.textContent || '').join(' '));
+              const nextNormalized = normalize(val);
+
+              // Preserve the original 3-line poetic breaks unless the text was actually edited
+              if (currentCombined !== nextNormalized) {
+                const explicitLines = val.includes('\n')
+                  ? val.split('\n').map((l) => l.trim()).filter(Boolean)
+                  : null;
+                if (explicitLines && explicitLines.length > 0) {
+                  spans.forEach((span, idx) => {
+                    const lineText = explicitLines[idx] ?? '';
+                    if (span.textContent !== lineText) span.textContent = lineText;
+                    span.style.display = lineText ? '' : 'none';
+                  });
+                } else {
+                  const words = nextNormalized ? nextNormalized.split(' ') : [];
+                  const lineCount = spans.length;
+                  const chunks: string[] = [];
+                  let cursor = 0;
+                  for (let i = 0; i < lineCount; i++) {
+                    const remainingWords = words.length - cursor;
+                    const remainingLines = lineCount - i;
+                    const take = Math.ceil(remainingWords / remainingLines);
+                    chunks.push(words.slice(cursor, cursor + take).join(' '));
+                    cursor += take;
+                  }
+                  spans.forEach((span, idx) => {
+                    const lineText = chunks[idx] ?? '';
+                    if (span.textContent !== lineText) span.textContent = lineText;
+                    span.style.display = lineText ? '' : 'none';
+                  });
+                }
+              }
+
+              const targetSpan = spans[spans.length - 1];
+              targetSpan.setAttribute('data-sync-key', key);
+            };
+
             bindSyncKey('h1.st, [data-sync-key="heroTitle"]', 'heroTitle', dt.heroTitle);
             bindSyncKey('p.sub.st, [data-sync-key="heroSubtitle"]', 'heroSubtitle', dt.heroSubtitle);
-            bindSyncKey('.g[data-a=".17"] .big.st:last-of-type, [data-sync-key="verse1Title"]', 'verse1Title', dt.verse1Title);
+            syncMultiLineVerse('.g[data-a=".17"]', 'verse1Title', dt.verse1Title);
             bindSyncKey('.g[data-a=".17"] p.note.st, [data-sync-key="verse1Note"]', 'verse1Note', dt.verse1Note);
             bindSyncKey('.g[data-a=".41"] .row:nth-child(1) span, [data-sync-key="wish1"]', 'wish1', dt.wish1);
             bindSyncKey('.g[data-a=".41"] .row:nth-child(2) span, [data-sync-key="wish2"]', 'wish2', dt.wish2);
             bindSyncKey('.g[data-a=".41"] .row:nth-child(3) span, [data-sync-key="wish3"]', 'wish3', dt.wish3);
             bindSyncKey('.g[data-a=".41"] .row:nth-child(4) span, [data-sync-key="wish4"]', 'wish4', dt.wish4);
-            bindSyncKey('.g[data-a=".64"] .big.s.st:last-of-type, [data-sync-key="verse2Title"]', 'verse2Title', dt.verse2Title);
+            syncMultiLineVerse('.g[data-a=".64"]', 'verse2Title', dt.verse2Title);
             bindSyncKey('.g[data-a=".64"] p.note.st, [data-sync-key="verse2Note"]', 'verse2Note', dt.verse2Note);
             bindSyncKey('.g.end p.note.st, [data-sync-key="finalWish"]', 'finalWish', dt.finalWish);
           }
 
           // C. Universal sync for ANY remaining field in defaultTexts
           Object.entries(dt).forEach(([k, v]) => {
-            if (v !== undefined) {
+            if (v !== undefined && !customHandledKeys.has(k)) {
               bindSyncKey(null, k, v);
             }
           });
