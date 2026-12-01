@@ -1,4 +1,5 @@
 import { openWhatsAppWithMessage } from '@/utils/whatsappRsvp';
+import { useAutoPlayMusic } from '@/hooks/useAutoPlayMusic';
 import React, { useRef, useState, useEffect } from 'react';
 import { TemplateProps } from '@/types/template';
 
@@ -612,21 +613,6 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
             bindSyncKey('#btn-submit, [data-sync-key="rsvpSubmitBtn"]', 'rsvpSubmitBtn', dt.rsvpSubmitBtn);
           }
 
-          // 9) Valentin's Speculative Noir Protocol
-          if (htmlSrc?.includes('valentin-speculative')) {
-            bindSyncKey('[data-sync-key="protocolHeader"], span.font-label-md.tracking-\\[0\\.3em\\]', 'protocolHeader', dt.protocolHeader);
-            bindSyncKey('[data-sync-key="heroTitle"], h1.font-display-hero span', 'heroTitle', dt.heroTitle);
-            bindSyncKey('[data-sync-key="eventDate"], h2.font-numeral-xl:first-of-type', 'eventDate', dt.eventDate);
-            bindSyncKey('[data-sync-key="eventTime"], .flex.items-baseline.gap-2 h2.font-numeral-xl', 'eventTime', dt.eventTime);
-            bindSyncKey('[data-sync-key="eventVenue"], .font-headline-sm.text-primary.uppercase', 'eventVenue', dt.eventVenue);
-            bindSyncKey('[data-sync-key="venueSubtitle"], span.font-label-sm.text-secondary-fixed', 'venueSubtitle', dt.venueSubtitle);
-            bindSyncKey('[data-sync-key="helipadNote"], .font-label-sm.uppercase.tracking-wider', 'helipadNote', dt.helipadNote);
-            bindSyncKey('[data-sync-key="invitationKey"], span.font-label-md.tracking-\\[0\\.25em\\]', 'invitationKey', dt.invitationKey);
-            bindSyncKey('#rsvp-slide-container h3, h3.font-headline-lg, [data-sync-key="rsvpHeading"]', 'rsvpHeading', dt.rsvpHeading);
-            bindSyncKey('h4.font-headline-md, [data-sync-key="ticketTitle"]', 'ticketTitle', dt.ticketTitle);
-            bindSyncKey('p.font-label-md.text-primary, [data-sync-key="ticketDate"]', 'ticketDate', dt.ticketDate);
-          }
-
           // 10) Interactive Modern Birthday & WhatsApp RSVP
           if (htmlSrc?.includes('interactive-modern-invite')) {
             // Ensure card and leaf sections are visible immediately
@@ -920,17 +906,30 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
 
   const isPortfolio =
     data?.eventType?.toLowerCase() === 'portfolio' ||
-    (data as any)?.category === 'portfolio';
+    (data as any)?.category === 'portfolio' ||
+    templateTitle?.toLowerCase().includes('portfolio') ||
+    htmlSrc?.includes('portfolio');
+  const isBirthdaySite =
+    !isPortfolio &&
+    (data?.eventType?.toLowerCase() === 'birthday' ||
+      (data as any)?.category === 'birthday' ||
+      (Boolean(data?.portfolioData?.templateId) && !data?.portfolioData?.templateId?.includes('portfolio')));
   const isMusicConfigured = data?.musicSettings
     ? data.musicSettings.enabled
     : isPortfolio
     ? Boolean(data?.musicUrl)
-    : Boolean(data?.musicUrl);
+    : isBirthdaySite || Boolean(data?.musicUrl);
   const musicUrl = isMusicConfigured
     ? (data?.musicSettings?.url || (data as unknown as Record<string, unknown>)?.musicUrl as string || (isPortfolio ? '' : '/music/happy-birthday.mp3'))
     : '';
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [isPlayingMusic, setIsPlayingMusic] = useState(false);
+  const { isPlayingMusic, setIsPlayingMusic, toggleMusic } = useAutoPlayMusic({
+    audioRef,
+    musicUrl,
+    enabled: Boolean(musicUrl) && data?.musicSettings?.autoPlay !== false,
+    volume: data?.musicSettings?.volume ?? 0.7,
+    iframeRef,
+  });
   const [isRsvpModalOpen, setIsRsvpModalOpen] = useState(false);
   const [rsvpName, setRsvpName] = useState('');
   const [rsvpPhone, setRsvpPhone] = useState('');
@@ -973,18 +972,7 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
     }, 2500);
   };
 
-  const toggleMusic = () => {
-    if (!audioRef.current || !musicUrl) return;
-    if (isPlayingMusic) {
-      audioRef.current.pause();
-      setIsPlayingMusic(false);
-    } else {
-      audioRef.current.play().then(() => {
-        setIsPlayingMusic(true);
-      }).catch((err) => console.debug('Audio play note:', err));
-    }
-  };
-  void toggleMusic;
+  // Audio toggle handled by useAutoPlayMusic
 
   return (
     <div
@@ -1020,10 +1008,20 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
           type="button"
           onClick={toggleMusic}
           aria-label={isPlayingMusic ? 'Mute background music' : 'Play background music'}
-          className="fixed bottom-4 right-4 z-40 w-10 h-10 rounded-full bg-stone-900/90 border border-stone-700 text-white flex items-center justify-center shadow-lg hover:bg-stone-800 transition-all cursor-pointer backdrop-blur-md"
-          title={isPlayingMusic ? 'Mute music' : 'Play music'}
+          className={`${
+            isLivePreview ? 'absolute' : 'fixed'
+          } bottom-4 right-4 z-40 w-10 h-10 rounded-full border text-white flex items-center justify-center shadow-lg transition-all cursor-pointer backdrop-blur-md ${
+            isPlayingMusic
+              ? 'bg-stone-900/90 border-amber-400/70 hover:bg-stone-800 ring-2 ring-amber-400/25'
+              : 'bg-stone-900/80 border-stone-700 hover:bg-stone-800 opacity-85'
+          }`}
+          title={isPlayingMusic ? 'Music ON — Click to mute' : 'Music muted — Click to play'}
         >
-          <span className="material-symbols-outlined text-[18px] text-amber-400">
+          <span
+            className={`material-symbols-outlined text-[18px] ${
+              isPlayingMusic ? 'text-amber-400' : 'text-stone-400'
+            }`}
+          >
             {isPlayingMusic ? 'music_note' : 'music_off'}
           </span>
         </button>
@@ -1194,11 +1192,6 @@ export const CinematicElenaJulianWeddingTemplate = createHtmlTemplateComponent(
 export const MidsummerEveningInvitationTemplate = createHtmlTemplateComponent(
   '/html-templates/midsummer-evening-invitation.html',
   'A Midsummer Evening Soirée'
-);
-
-export const ValentinSpeculativeNoirTemplate = createHtmlTemplateComponent(
-  '/html-templates/valentin-speculative-noir.html',
-  "Valentin's Speculative Noir Protocol"
 );
 
 export const GoldenStarsCelebrationTemplate = createHtmlTemplateComponent(

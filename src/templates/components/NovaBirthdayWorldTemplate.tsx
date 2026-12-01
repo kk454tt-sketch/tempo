@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useAutoPlayMusic } from '@/hooks/useAutoPlayMusic';
 import { TemplateProps } from '../types';
 
 /* =========================================================
@@ -1094,7 +1095,6 @@ export const NovaBirthdayWorldTemplate: React.FC<TemplateProps> = ({
   const [screen, setScreen] = useState<'start' | 'map' | 'lvl1' | 'lvl2' | 'lvl3' | 'reward' | 'chest' | 'rsvp'>('start');
   const [unlockedStars, setUnlockedStars] = useState(0);
   const [rewardLevel, setRewardLevel] = useState(1);
-  const [musicPlaying, setMusicPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const sfx = useSfx();
 
@@ -1103,41 +1103,12 @@ export const NovaBirthdayWorldTemplate: React.FC<TemplateProps> = ({
     ? (data.musicSettings?.url ?? ((data as unknown as Record<string, unknown>).musicUrl as string) ?? '/music/happy-birthday.mp3')
     : '';
 
-  // Initialize and handle background music
-  useEffect(() => {
-    if (!musicTrackUrl) {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      setMusicPlaying(false);
-      return;
-    }
-
-    const audio = new Audio(musicTrackUrl);
-    audio.loop = true;
-    audio.volume = 0.5;
-    audioRef.current = audio;
-
-    return () => {
-      audio.pause();
-      audioRef.current = null;
-    };
-  }, [musicTrackUrl]);
-
-  const toggleMusic = () => {
-    if (!audioRef.current || !musicTrackUrl) return;
-    if (musicPlaying) {
-      audioRef.current.pause();
-      setMusicPlaying(false);
-    } else {
-      audioRef.current.play().then(() => {
-        setMusicPlaying(true);
-      }).catch(() => {
-        // autoplay restriction
-      });
-    }
-  };
+  const { isPlayingMusic: musicPlaying, setIsPlayingMusic: setMusicPlaying, toggleMusic } = useAutoPlayMusic({
+    audioRef,
+    musicUrl: musicTrackUrl,
+    enabled: Boolean(isMusicConfigured) && data.musicSettings?.autoPlay !== false,
+    volume: data.musicSettings?.volume ?? 0.5,
+  });
 
   const awardStar = (level: number) => {
     setUnlockedStars((s) => Math.max(s, level));
@@ -1166,6 +1137,16 @@ export const NovaBirthdayWorldTemplate: React.FC<TemplateProps> = ({
 
   return (
     <div className="w-full h-full min-h-[100dvh] flex flex-col items-center justify-center bg-[#07192f] p-0 sm:p-4 select-none">
+      {musicTrackUrl && (
+        <audio
+          ref={audioRef}
+          src={musicTrackUrl}
+          loop
+          preload="auto"
+          onPlay={() => setMusicPlaying(true)}
+          onPause={() => setMusicPlaying(false)}
+        />
+      )}
       {/* Smartphone-scaled frame */}
       <div className="relative w-full h-[100dvh] sm:w-[390px] sm:h-[844px] bg-[#006876] sm:rounded-[44px] overflow-hidden shadow-2xl border-0 sm:border-4 border-white flex flex-col">
         <UnderwaterBackground />

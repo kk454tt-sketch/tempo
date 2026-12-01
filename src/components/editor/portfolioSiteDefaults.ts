@@ -525,43 +525,6 @@ export const PORTFOLIO_SITES_CONFIG: Record<string, PortfolioSiteConfig> = {
     ],
   },
 
-  // 9. Valentin's Speculative Noir Protocol
-  'valentin-speculative-noir': {
-    id: 'valentin-speculative-noir',
-    name: "Valentin's Speculative Noir Protocol",
-    creatorName: 'Valentin',
-    discipline: 'Chapter XXVIII • Architectural Sound Immersion',
-    hasImages: false,
-    imageSummary: 'Monochrome architectural layout, interactive VIP ticket slider & cipher pass.',
-    previewPoster: '/templates/valentin-speculative-noir-poster.png',
-    defaultTexts: {
-      protocolHeader: 'NOVA // PROTOCOL XXVIII',
-      heroTitle: "VALENTIN'S NIGHT",
-      eventDate: 'NOV 15',
-      eventTime: '21:00',
-      eventVenue: 'THE OBSIDIAN ATRIUM',
-      venueSubtitle: 'FLOOR 54 SKYLINE VIEW',
-      helipadNote: 'PRIVATE HELIPAD & VALET ACCESS PROTOCOL ENGAGED',
-      invitationKey: 'INVITATION TRANSMISSION KEY',
-      rsvpHeading: 'CLAIM YOUR ACCESS PASS',
-      ticketTitle: 'VALENTIN // CHAPTER 28',
-      ticketDate: 'NOV 15, 2025 // 21:00',
-    },
-    fields: [
-      { key: 'heroTitle', label: 'Protocol Main Title', category: 'Event & Celebrant' },
-      { key: 'protocolHeader', label: 'System Protocol Header', category: 'Event & Celebrant' },
-      { key: 'ticketTitle', label: 'VIP Ticket Chapter Title', category: 'Event & Celebrant' },
-      { key: 'eventDate', label: 'Event Date Display', category: 'Date, Time & Schedule' },
-      { key: 'eventTime', label: 'Event Time Display', category: 'Date, Time & Schedule' },
-      { key: 'ticketDate', label: 'Ticket Date Stamp', category: 'Date, Time & Schedule' },
-      { key: 'eventVenue', label: 'Atrium / Venue Name', category: 'Venue & Location' },
-      { key: 'venueSubtitle', label: 'Floor / Skyline Subhead', category: 'Venue & Location' },
-      { key: 'helipadNote', label: 'Access Protocol Notice', category: 'Story & Invitation Note' },
-      { key: 'invitationKey', label: 'Transmission Key Label', category: 'RSVP & WhatsApp Confirmation' },
-      { key: 'rsvpHeading', label: 'RSVP Slider Headline', category: 'RSVP & WhatsApp Confirmation' },
-    ],
-  },
-
   // 10. Interactive Modern Birthday & WhatsApp RSVP
   'interactive-modern-invite': {
     id: 'interactive-modern-invite',

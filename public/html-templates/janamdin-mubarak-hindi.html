@@ -120,12 +120,45 @@ tick();
   (function() {
     // If not already controlled by parent iframe
     if (window.self === window.top) {
-      window.addEventListener('click', function() {
-        const a = document.getElementById('tempo-birthday-audio');
-        if (a && a.paused) {
-          a.play().catch(function() {});
+      var a = document.getElementById('tempo-birthday-audio');
+      var mutedByUser = false;
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', 'Toggle birthday music');
+      btn.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:50;width:40px;height:40px;border-radius:9999px;border:1px solid rgba(255,255,255,.25);background:rgba(28,25,23,.88);color:#fbbf24;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 12px rgba(0,0,0,.25);backdrop-filter:blur(8px)';
+      var syncBtn = function() {
+        var playing = a && !a.paused;
+        btn.textContent = playing ? '🎵' : '🔇';
+        btn.title = playing ? 'Music ON — Click to mute' : 'Music muted — Click to play';
+      };
+      btn.addEventListener('click', function(e) {
+        e.stopPropagation();
+        if (!a) return;
+        if (a.paused) {
+          mutedByUser = false;
+          a.play().then(syncBtn).catch(function() {});
+        } else {
+          mutedByUser = true;
+          a.pause();
+          syncBtn();
         }
-      }, { once: true });
+      });
+      document.body.appendChild(btn);
+      if (a) {
+        a.addEventListener('play', syncBtn);
+        a.addEventListener('pause', syncBtn);
+        a.play().then(syncBtn).catch(function() {
+          syncBtn();
+          var unlock = function() {
+            if (mutedByUser || !a.paused) return;
+            a.play().then(function() {
+              syncBtn();
+              ['pointerdown','touchstart','keydown'].forEach(function(ev){ removeEventListener(ev, unlock, true); });
+            }).catch(function() {});
+          };
+          ['pointerdown','touchstart','keydown'].forEach(function(ev){ addEventListener(ev, unlock, { capture: true, passive: true }); });
+        });
+      }
     }
   })();
 </script>

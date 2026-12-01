@@ -1,4 +1,5 @@
 import { openWhatsAppWithMessage } from '@/utils/whatsappRsvp';
+import { useAutoPlayMusic } from '@/hooks/useAutoPlayMusic';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { TemplateProps } from '../types';
 
@@ -270,7 +271,6 @@ export const KeepsakeBirthdayTemplate: React.FC<TemplateProps> = ({
   const [isRibbonHidden, setIsRibbonHidden] = useState(false);
 
   // Audio Music state
-  const [isPlayingMusic, setIsPlayingMusic] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // RSVP Form State
@@ -295,7 +295,15 @@ export const KeepsakeBirthdayTemplate: React.FC<TemplateProps> = ({
 
   // Dynamic Music Settings
   const isMusicConfigured = data.musicSettings ? data.musicSettings.enabled : Boolean(data.musicUrl ?? true);
-  const musicTrackUrl = data.musicSettings?.url ?? (data as unknown as Record<string, unknown>).musicUrl as string ?? '/music/happy-birthday.mp3';
+  const musicTrackUrl = isMusicConfigured
+    ? (data.musicSettings?.url ?? (data as unknown as Record<string, unknown>).musicUrl as string ?? '/music/happy-birthday.mp3')
+    : '';
+  const { isPlayingMusic, setIsPlayingMusic, toggleMusic } = useAutoPlayMusic({
+    audioRef,
+    musicUrl: musicTrackUrl,
+    enabled: Boolean(isMusicConfigured) && data.musicSettings?.autoPlay !== false,
+    volume: data.musicSettings?.volume ?? 0.7,
+  });
 
   // Dynamic Dress Code Parsing
   const dressCodeText = useMemo(() => {
@@ -344,22 +352,6 @@ export const KeepsakeBirthdayTemplate: React.FC<TemplateProps> = ({
     }
     return null;
   }, [data.photos]);
-
-  // Handle Music Toggle
-  const toggleMusic = useCallback(() => {
-    if (!audioRef.current || !isMusicConfigured || !musicTrackUrl) return;
-    if (isPlayingMusic) {
-      audioRef.current.pause();
-      setIsPlayingMusic(false);
-    } else {
-      audioRef.current
-        .play()
-        .then(() => setIsPlayingMusic(true))
-        .catch(() => {
-          // autoplay policy catch
-        });
-    }
-  }, [isPlayingMusic]);
 
   // Confetti burst helper
   const spawnConfetti = useCallback((originX: number, originY: number, count = 16) => {
@@ -505,7 +497,14 @@ export const KeepsakeBirthdayTemplate: React.FC<TemplateProps> = ({
       <style>{KEEPSAKE_STYLES}</style>
 
       {/* Hidden Audio Player for Birthday Music */}
-      <audio ref={audioRef} src={musicTrackUrl} loop preload="auto" />
+      <audio
+        ref={audioRef}
+        src={musicTrackUrl}
+        loop
+        preload="auto"
+        onPlay={() => setIsPlayingMusic(true)}
+        onPause={() => setIsPlayingMusic(false)}
+      />
 
       {/* Main Responsive Frame Canvas */}
       <div

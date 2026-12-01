@@ -21,6 +21,8 @@ import { RestaurantEditSection } from '@/components/editor/RestaurantEditSection
 import { SaasEditSection } from '@/components/editor/SaasEditSection';
 import { LocationMapData } from '@/components/editor/LocationMapPicker';
 import { auth } from '@/firebase';
+import { generateAutoShareText, buildSharePayload } from '@/utils/shareHelper';
+import { ShareDetailsToggle } from '@/components/editor/ShareDetailsToggle';
 import QRCode from 'qrcode';
 
 // Helper to generate a collision-free unique slug code for each published site
@@ -190,23 +192,46 @@ export const WebsiteCreatorPage: React.FC = () => {
   // Link & Share State
   const [showPublishSuccessModal, setShowPublishSuccessModal] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [includeShareText, setIncludeShareText] = useState(false);
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
 
   const liveUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/e/${subdomain || 'my-event'}`
     : `https://tempo-fbfbb.web.app/e/${subdomain || 'my-event'}`;
 
-  const isPortfolioCat = initialTemplate.category === 'portfolio' || initialTemplate.id.includes('portfolio');
-  const isBirthdayCat = initialTemplate.category === 'birthday' || initialTemplate.id.includes('birthday');
-  const isWeddingCat = initialTemplate.category === 'wedding' || initialTemplate.id.includes('wedding');
+  const autoShareText = React.useMemo(
+    () =>
+      generateAutoShareText({
+        templateId: initialTemplate.id,
+        category: initialTemplate.category,
+        templateName: initialTemplate.name,
+        eventData: {
+          title: siteTitle,
+          tagline: siteTagline,
+          date: eventDate,
+          time: eventTime,
+          venue,
+          address,
+          eventType: initialTemplate.defaultData.eventType,
+        },
+        portfolioData,
+      }),
+    [
+      initialTemplate.id,
+      initialTemplate.category,
+      initialTemplate.name,
+      initialTemplate.defaultData.eventType,
+      siteTitle,
+      siteTagline,
+      eventDate,
+      eventTime,
+      venue,
+      address,
+      portfolioData,
+    ]
+  );
 
-  const waShareMessage = isPortfolioCat
-    ? `Check out my portfolio: ${siteTitle} — ${liveUrl}`
-    : isBirthdayCat
-    ? `You're invited! ${siteTitle} — ${liveUrl}`
-    : isWeddingCat
-    ? `Save the date! ${siteTitle} — ${liveUrl}`
-    : `Check out our website: ${siteTitle} — ${liveUrl}`;
+  const waShareMessage = buildSharePayload(liveUrl, includeShareText, autoShareText);
 
   useEffect(() => {
     if (subdomain) {
@@ -228,7 +253,7 @@ export const WebsiteCreatorPage: React.FC = () => {
       try {
         await navigator.share({
           title: siteTitle,
-          text: waShareMessage,
+          ...(includeShareText && autoShareText ? { text: autoShareText } : {}),
           url: liveUrl,
         });
       } catch {
@@ -809,8 +834,13 @@ export const WebsiteCreatorPage: React.FC = () => {
               </div>
 
               {/* Instant Share Buttons */}
-              <div>
-                <label className="text-xs font-bold text-gray-700 block mb-2">Instant Share</label>
+              <div className="space-y-2.5">
+                <ShareDetailsToggle
+                  includeShareText={includeShareText}
+                  onToggle={() => setIncludeShareText((prev) => !prev)}
+                  autoShareText={autoShareText}
+                />
+                <label className="text-xs font-bold text-gray-700 block">Instant Share</label>
                 <div className="grid grid-cols-2 gap-2">
                   <a
                     href={`https://api.whatsapp.com/send?text=${encodeURIComponent(waShareMessage)}`}
@@ -1456,12 +1486,15 @@ export const WebsiteCreatorPage: React.FC = () => {
 
                   {/* Instant Platform Sharing Buttons */}
                   <div className="space-y-2">
+                    <ShareDetailsToggle
+                      includeShareText={includeShareText}
+                      onToggle={() => setIncludeShareText((prev) => !prev)}
+                      autoShareText={autoShareText}
+                    />
                     <label className="text-xs font-bold text-gray-800 block">Share Instantly on Social Apps</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <a
-                        href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                          `You're invited to celebrate with us! Visit our interactive website: ${siteTitle}\n${liveUrl}`
-                        )}`}
+                        href={`https://api.whatsapp.com/send?text=${encodeURIComponent(waShareMessage)}`}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#25D366] text-white text-xs font-bold hover:brightness-105 transition-all shadow-sm"
@@ -1480,9 +1513,11 @@ export const WebsiteCreatorPage: React.FC = () => {
                       </button>
 
                       <a
-                        href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-                          `Check out our website: ${siteTitle}`
-                        )}&url=${encodeURIComponent(liveUrl)}`}
+                        href={`https://twitter.com/intent/tweet?${
+                          includeShareText && autoShareText
+                            ? `text=${encodeURIComponent(autoShareText)}&`
+                            : ''
+                        }url=${encodeURIComponent(liveUrl)}`}
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1DA1F2] text-white text-xs font-bold hover:brightness-105 transition-all shadow-sm"
@@ -1847,13 +1882,16 @@ export const WebsiteCreatorPage: React.FC = () => {
               </div>
 
               {/* Social Share Buttons */}
-              <div>
-                <label className="text-xs font-bold text-gray-700 block mb-2">Instant Share</label>
+              <div className="space-y-2.5">
+                <ShareDetailsToggle
+                  includeShareText={includeShareText}
+                  onToggle={() => setIncludeShareText((prev) => !prev)}
+                  autoShareText={autoShareText}
+                />
+                <label className="text-xs font-bold text-gray-700 block">Instant Share</label>
                 <div className="grid grid-cols-2 gap-2">
                   <a
-                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                      `You're invited to celebrate with us! Visit our interactive website: ${siteTitle}\n${liveUrl}`
-                    )}`}
+                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(waShareMessage)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-[#25D366] text-white text-xs font-bold hover:brightness-105 transition-all shadow-sm"

@@ -7,6 +7,8 @@ import {
   DEFAULT_PORTFOLIO_CARD_2,
 } from '@/templates/components/portfolioAssets';
 import { getPortfolioSiteConfig } from './portfolioSiteDefaults';
+import { generateAutoShareText, buildSharePayload } from '@/utils/shareHelper';
+import { ShareDetailsToggle } from './ShareDetailsToggle';
 
 interface PortfolioStudioViewProps {
   template: TemplateDefinition;
@@ -41,24 +43,26 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [includeShareText, setIncludeShareText] = useState(false);
 
   const siteConfig = getPortfolioSiteConfig(template.id);
   const liveUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/e/${subdomain || template.id}`
     : `https://tempo-fbfbb.web.app/e/${subdomain || template.id}`;
 
-  const currentDisplayTitle = portfolioData?.title || eventData?.title || template.name;
-  const isPortfolioCat = template.category === 'portfolio' || template.id.includes('portfolio');
-  const isBirthdayCat = template.category === 'birthday' || template.id.includes('birthday');
-  const isWeddingCat = template.category === 'wedding' || template.id.includes('wedding');
+  const autoShareText = React.useMemo(
+    () =>
+      generateAutoShareText({
+        templateId: template.id,
+        category: template.category,
+        templateName: template.name,
+        eventData,
+        portfolioData,
+      }),
+    [template.id, template.category, template.name, eventData, portfolioData]
+  );
 
-  const waShareMessage = isPortfolioCat
-    ? `Check out my portfolio: ${currentDisplayTitle} — ${liveUrl}`
-    : isBirthdayCat
-    ? `You're invited! ${currentDisplayTitle} — ${liveUrl}`
-    : isWeddingCat
-    ? `Save the date! ${currentDisplayTitle} — ${liveUrl}`
-    : `Check out our website: ${currentDisplayTitle} — ${liveUrl}`;
+  const waShareMessage = buildSharePayload(liveUrl, includeShareText, autoShareText);
 
   const handleCopyLink = async () => {
     try {
@@ -82,7 +86,6 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
       'web-developer-portfolio': '/html-templates/web-developer-portfolio.html',
       'editorial-evelyn-30th': '/html-templates/editorial-evelyn-30th.html',
       'midnight-party-sarah-25th': '/html-templates/midnight-party-sarah-25th.html',
-      'valentin-speculative-noir': '/html-templates/valentin-speculative-noir.html',
       'interactive-modern-invite': '/html-templates/interactive-modern-invite.html',
       'enchanted-whispering-pines': '/html-templates/enchanted-whispering-pines.html',
       'royal-luxury-envelope': '/html-templates/royal-luxury-envelope.html',
@@ -563,6 +566,14 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
                 <span>{copiedLink ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
+
+            {/* Share Details Toggle (ON = Auto-generated details + link, OFF = Link only) */}
+            <ShareDetailsToggle
+              includeShareText={includeShareText}
+              onToggle={() => setIncludeShareText((prev) => !prev)}
+              autoShareText={autoShareText}
+              compact
+            />
 
             {/* Quick Share Buttons: WhatsApp & Open Live */}
             <div className="grid grid-cols-2 gap-2 pt-0.5">
