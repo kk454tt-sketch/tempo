@@ -43,8 +43,8 @@ export const momentCategories: MomentGridItem[] = [
     number: '03',
     category: 'pinterest',
     title: 'Pinterest Site',
-    subtitle: 'Full-stack Next.js 15 + Supabase multi-country Amazon affiliate hub & analytics',
-    count: '1 Full-Stack Site',
-    imageUrl: '/templates/pinterest-site-poster.svg',
+    subtitle: 'Free Basic Starter & ₹199 Pro Masonry Commerce Hub with Analytics',
+    count: '2 Templates · Free & Pro',
+    imageUrl: '/templates/pinterest-site-pro-poster.svg',
   },
 ];

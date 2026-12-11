@@ -4,7 +4,11 @@ import {
 } from './components/portfolioAssets';
 import { PORTFOLIO_SITES_CONFIG } from '@/components/editor/portfolioSiteDefaults';
 import { TemplateDefinition, TemplateMetadata, EventCategory } from '@/types/template';
-import { PinterestSiteTemplate } from './components/PinterestSiteTemplate';
+import { PinterestSiteTemplate, PinterestProTemplate } from './components/PinterestSiteTemplate';
+import {
+  DEFAULT_PINTEREST_FREE_DATA,
+  DEFAULT_PINTEREST_PRO_DATA,
+} from './components/pinterestDefaults';
 import {
   MidnightPartySarahTemplate,
   InteractiveModernInviteTemplate,
@@ -797,65 +801,130 @@ export const templatesRegistry: TemplateDefinition[] = [
 } as any,
   },
   // ==========================================
-  // PINTEREST SITE (Full-Stack AffHub Project)
+  // PINTEREST SITE (Free Starter + Pro Upgrade)
   // ==========================================
   {
     id: 'pinterest-affiliate-hub',
-    name: 'AffHub — Pinterest Full-Stack Site',
+    name: 'AffHub Basic — Pinterest Affiliate Starter',
     category: 'pinterest',
-    categoryLabel: 'Pinterest Affiliate Hub',
-    subtitle: 'Next.js 15 + Supabase Multi-Country Storefront, /go Redirects & Campaign Analytics',
+    categoryLabel: 'Pinterest Site · Free Basic',
+    subtitle: 'Free Multi-Country Amazon Storefront, Search, Stock Status & Pin Links Builder',
     description:
-      'Complete full-stack Pinterest affiliate hub located in pinterest-site/: geo-detected Amazon storefronts (US, IN, BR, MX, ID), /go affiliate link cloaking & allowlist, sharp WebP server image pipeline, admin dashboard, Pin Links UTM generator, and hardened CSP/rate-limiting.',
+      'Clean, ready-to-launch Pinterest affiliate storefront (Free Basic plan). Features US, India, Brazil, Mexico & Indonesia country routing, real product detail modals, Amazon Associate tag links, Pinterest Save button, and an editable catalog + Pin Links UTM builder.',
     previewImage: '/templates/pinterest-site-poster.svg',
-    badge: 'Full-Stack · Next.js 15',
+    badge: 'Free · Basic Starter',
     author: 'AffHub Studio',
     price: 0,
     priceLabel: 'Free',
     isFree: true,
     rating: 4.9,
     reviewsCount: 64,
-    techStack: 'Next.js 15 · React 19 · Supabase · Sharp · Tailwind',
-    version: 'v1.0 Pro',
-    releaseDate: 'November 2026',
+    techStack: 'React 18 · Multi-Country Stores · Pin Links · HTML Export',
+    version: 'v2.0 Free',
+    releaseDate: 'December 2026',
     isFeatured: true,
     tier: 'free',
     galleryImages: ['/templates/pinterest-site-poster.svg'],
     availableFunctions: [
       'Multi-Country Amazon Storefront (US, IN, BR, MX, ID)',
-      'Server-Side /go Redirects with Host Allowlist & Affiliate Tagging',
-      'Pinterest Pin Links UTM Generator & Campaign Analytics',
-      'Sharp WebP Server Image Pipeline & Orphan Storage Cleanup',
-      'CSP Nonce Middleware, Rate Limiting & RLS Verification',
+      'Working Product Detail Modal & Country Stock Switcher',
+      '100% Editable Hero, Catalog, Prices, Images & Affiliate Tags',
+      'Pin Links UTM Generator with One-Click Copy',
+      'Standalone Single-File HTML Export & Full-Stack Next.js Source in pinterest-site/',
     ],
     featuredDetails: {
-      headline: 'AffHub — Full-Stack Pinterest Affiliate Platform',
-      subheadline: 'Built in pinterest-site/ with Next.js 15 App Router, Supabase, and Sharp.',
+      headline: 'AffHub Basic — Free Pinterest Affiliate Starter',
+      subheadline: 'Everything you need to start monetizing Pinterest traffic for free.',
       description:
-        'A production-ready affiliate hub designed for Pinterest traffic: automatic visitor country routing, 30-minute session deduplication, campaign breakdown analytics, and secure admin management.',
+        'Clean daylight UI with localized currency conversion, country store picker modal, working Amazon Associate links, Pinterest Save intents, and an in-app catalog editor.',
       features: [
-        'One-click Pinterest Save button & bulk CSV Pin Links builder',
-        'Atomic PostgreSQL migrations (0001–0006) & analytics RPCs',
-        'Zero client secrets with server-only Supabase service client',
+        'Instant country localization across Amazon US, India, Brazil & Mexico',
+        'Full product catalog editor with image uploads & custom Amazon links',
+        'One-click Pinterest Save intent & UTM Pin Links builder',
       ],
     },
     component: PinterestSiteTemplate,
     defaultData: {
       title: 'AffHub × Amazon',
-      tagline: 'Curated Amazon finds, linked to your country store with Pinterest campaign tracking.',
+      tagline: 'Clean multi-country storefront with automatic store currency, stock checks, and Pinterest Pin tracking.',
       eventType: 'Pinterest Site',
-      date: 'Production Ready',
+      date: 'Free Starter',
       venue: 'pinterest-site/',
-      address: 'Next.js 15 + Supabase',
-      note: 'Run npm run dev inside pinterest-site/ to launch the full-stack Next.js app.',
+      address: 'Multi-Country Amazon Affiliate Hub',
+      note: 'Editable free starter template with multi-country Amazon links and Pin Links builder.',
       photos: [
         {
           id: 'p-pinterest-site-1',
           url: '/templates/pinterest-site-poster.svg',
-          caption: 'AffHub Pinterest Affiliate Hub',
+          caption: 'AffHub Basic Pinterest Storefront',
           isCover: true,
         },
       ],
+      pinterestData: DEFAULT_PINTEREST_FREE_DATA,
+    } as any,
+  },
+  {
+    id: 'pinterest-affiliate-pro',
+    name: 'AffHub Pro Studio — Viral Pinterest Commerce Hub',
+    category: 'pinterest',
+    categoryLabel: 'Pinterest Site · Pro Upgrade',
+    subtitle: 'Masonry Waterfall Feed, Obsidian Dark + 3 Themes, Saved Boards & Live SVG Analytics',
+    description:
+      'The ultimate upgraded Pro version of AffHub: staggered Pinterest Masonry waterfall feed, 3 switchable themes (Obsidian Dark, Editorial Warm, Clean Daylight), curated Pinterest Boards strip, personal Saved Board wishlist drawer, live SVG Clicks/Views Area Chart, Campaign Attribution table, and Bulk CSV Pin Links Builder.',
+    previewImage: '/templates/pinterest-site-pro-poster.svg',
+    badge: 'PRO · Best Upgrade',
+    author: 'PinCraft Studio',
+    price: 199,
+    priceLabel: '₹199',
+    isFree: false,
+    rating: 5.0,
+    reviewsCount: 128,
+    techStack: 'Masonry UI · 3 Themes · SVG Analytics · Bulk CSV · Next.js 15',
+    version: 'v3.0 Pro',
+    releaseDate: 'December 2026',
+    isFeatured: true,
+    tier: 'pro',
+    galleryImages: [
+      '/templates/pinterest-site-pro-poster.svg',
+      '/templates/pinterest-site-poster.svg',
+    ],
+    availableFunctions: [
+      'Pinterest Masonry Waterfall + Uniform Grid Layout Switcher',
+      '3 Pro Themes: Obsidian Dark, Editorial Parchment & Daylight',
+      'Curated Pinterest Boards Strip & Personal Saved Board Drawer',
+      'Live SVG Clicks/Views Area Chart & Country Breakdown Bars',
+      'Campaign Attribution Table & Bulk CSV Pin Links Generator',
+      'Multi-Gallery Product Modals, Deal Badges & Full Studio Editor',
+    ],
+    featuredDetails: {
+      headline: 'AffHub Pro Studio — Next-Gen Pinterest Affiliate Platform',
+      subheadline: 'Upgraded dark-glass & editorial experience built for maximum Pinterest CTR.',
+      description:
+        'Everything in AffHub Basic supercharged with a genuine Pinterest Masonry feed, Saved Boards wishlist, multi-image galleries, live analytics charts, campaign tracking tables, and bulk CSV exports.',
+      features: [
+        'Authentic Pinterest Masonry feed with hover Pin & Save-to-Board actions',
+        'Live SVG Analytics dashboard tracking views, /go clicks, CTR & countries',
+        'Bulk multi-product Pin Links CSV export & UTM visit simulator',
+      ],
+    },
+    component: PinterestProTemplate,
+    defaultData: {
+      title: 'PinCraft Pro × Amazon',
+      tagline: 'Upgraded masonry storefront with saved Pinterest boards, multi-store stock intelligence, bulk CSV UTM builder & live click analytics.',
+      eventType: 'Pinterest Site',
+      date: 'Pro Studio v3.0',
+      venue: 'pinterest-site/',
+      address: 'Obsidian Dark · Masonry · Live Analytics',
+      note: 'Upgraded Pro version with Obsidian Dark theme, Masonry layout, Saved Boards & Live Analytics.',
+      photos: [
+        {
+          id: 'p-pinterest-pro-1',
+          url: '/templates/pinterest-site-pro-poster.svg',
+          caption: 'AffHub Pro Studio Commerce Hub',
+          isCover: true,
+        },
+      ],
+      pinterestData: DEFAULT_PINTEREST_PRO_DATA,
     } as any,
   },
 ];

@@ -30,6 +30,10 @@ export function generateAutoShareText({
     category === 'wedding' ||
     templateId.includes('wedding') ||
     eventData?.eventType?.toLowerCase() === 'wedding';
+  const isPinterest =
+    category === 'pinterest' ||
+    templateId.includes('pinterest') ||
+    eventData?.eventType?.toLowerCase().includes('pinterest');
 
   const clean = (v?: string) => (v || '').replace(/\s+/g, ' ').trim();
 
@@ -42,7 +46,9 @@ export function generateAutoShareText({
   const brandName = clean(dt.brandName || dt.designerName || portfolioData?.creatorName);
 
   let headline = '';
-  if (isPortfolio) {
+  if (isPinterest) {
+    headline = clean(eventData?.pinterestData?.brandName || eventData?.title || templateName || 'AffHub');
+  } else if (isPortfolio) {
     headline = [brandName, heroTitle || clean(dt.slide1Title) || clean(portfolioData?.discipline)]
       .filter(Boolean)
       .join(' — ');
@@ -96,7 +102,12 @@ export function generateAutoShareText({
   const hasDevanagari = /[\u0900-\u097F]/.test(`${headline} ${subtitle}`);
   const lines: string[] = [];
 
-  if (isPortfolio) {
+  if (isPinterest) {
+    const pTitle = clean(eventData?.pinterestData?.brandName || eventData?.title || templateName || 'AffHub');
+    const pSub = clean(eventData?.pinterestData?.heroSubtitle || eventData?.tagline);
+    if (pTitle) lines.push(`📌 ${pTitle}`);
+    if (pSub) lines.push(pSub);
+  } else if (isPortfolio) {
     if (headline) lines.push(`✨ ${headline}`);
     if (subtitle) lines.push(subtitle);
   } else if (isWedding) {

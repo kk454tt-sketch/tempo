@@ -1,5 +1,5 @@
 import React from 'react';
-import { EventData } from './event';
+import { EventData, PinterestSiteData } from './event';
 
 export type EventCategory =
   | 'all'
@@ -65,4 +65,5 @@ export interface TemplateProps {
   isLivePreview?: boolean;
   onRsvpSubmit?: (rsvpData: Record<string, unknown>) => void | Promise<void>;
   onStudentSubmit?: (student: Record<string, unknown>) => void;
+  onPinterestDataChange?: (pinterestData: PinterestSiteData) => void;
 }

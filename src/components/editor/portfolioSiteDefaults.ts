@@ -679,6 +679,80 @@ export const PORTFOLIO_SITES_CONFIG: Record<string, PortfolioSiteConfig> = {
     ],
   },
 
+  // 14. AffHub Basic — Pinterest Affiliate Starter (Free)
+  'pinterest-affiliate-hub': {
+    id: 'pinterest-affiliate-hub',
+    name: 'AffHub Basic — Pinterest Affiliate Starter',
+    creatorName: 'AffHub Studio',
+    discipline: 'Free Multi-Country Amazon + Pinterest Storefront',
+    hasImages: false,
+    imageSummary: 'Clean localized product cards, country switchers, and Pin Links builder.',
+    previewPoster: '/templates/pinterest-site-poster.svg',
+    defaultTexts: {
+      brandName: 'AffHub × Amazon',
+      heroBadge: 'Pinterest Affiliate Starter',
+      heroTitle: 'Curated Amazon finds for your country.',
+      heroSubtitle:
+        'Clean multi-country storefront with automatic store currency, stock checks, and Pinterest Pin tracking.',
+      primaryCtaText: 'Browse Products',
+      secondaryCtaText: 'How it works',
+      announcementText: 'Auto-localized Amazon pricing & stock for US, IN, BR, MX & ID.',
+      aboutText:
+        'Every product here is handpicked from trending Pinterest boards and routed to your local Amazon marketplace.',
+      contactEmail: 'hello@affhub.store',
+      disclosureText: 'As an Amazon Associate, we may earn from qualifying purchases.',
+    },
+    fields: [
+      { key: 'brandName', label: 'Storefront Brand Name', category: 'Header & Badges' },
+      { key: 'heroBadge', label: 'Hero Pill Badge', category: 'Header & Badges' },
+      { key: 'announcementText', label: 'Top Notice Bar Text', category: 'Header & Badges' },
+      { key: 'heroTitle', label: 'Hero Headline', category: 'Hero & Typography' },
+      { key: 'heroSubtitle', label: 'Hero Subtitle', category: 'Hero & Typography', isMultiline: true },
+      { key: 'primaryCtaText', label: 'Primary CTA Button', category: 'Hero & Typography' },
+      { key: 'secondaryCtaText', label: 'Secondary CTA Button', category: 'Hero & Typography' },
+      { key: 'aboutText', label: 'About Storefront Copy', category: 'About & Bio', isMultiline: true },
+      { key: 'contactEmail', label: 'Contact Email', category: 'Contact & Footer' },
+      { key: 'disclosureText', label: 'Amazon Affiliate Disclosure', category: 'Contact & Footer', isMultiline: true },
+    ],
+  },
+
+  // 15. AffHub Pro Studio — Viral Pinterest Commerce Hub (Paid)
+  'pinterest-affiliate-pro': {
+    id: 'pinterest-affiliate-pro',
+    name: 'AffHub Pro Studio — Viral Pinterest Commerce Hub',
+    creatorName: 'PinCraft Studio',
+    discipline: 'Pro Masonry Pinterest Hub, Saved Boards & Live Analytics',
+    hasImages: false,
+    imageSummary: 'Masonry Pinterest feed, Saved Boards, SVG Area Analytics & CSV Pin Links Builder.',
+    previewPoster: '/templates/pinterest-site-pro-poster.svg',
+    defaultTexts: {
+      brandName: 'PinCraft Pro × Amazon',
+      heroBadge: 'PRO AFFILIATE COMMERCE STUDIO',
+      heroTitle: 'Viral Pinterest finds, routed to your local Amazon.',
+      heroSubtitle:
+        'Upgraded masonry storefront with saved Pinterest boards, multi-store stock intelligence, bulk CSV UTM builder & live click analytics.',
+      primaryCtaText: 'Explore Trending Pins',
+      secondaryCtaText: 'Open Analytics',
+      announcementText: '🔥 Live Multi-Country Store Routing + Pinterest Campaign Analytics Active',
+      aboutText:
+        'PinCraft Pro turns Pinterest discovery boards into a high-converting international storefront with real-time UTM attribution and board curation.',
+      contactEmail: 'studio@pincraft.pro',
+      disclosureText: 'As an Amazon Associate, we earn from qualifying purchases across US, IN, BR & MX stores.',
+    },
+    fields: [
+      { key: 'brandName', label: 'Storefront Brand Name', category: 'Header & Badges' },
+      { key: 'heroBadge', label: 'Hero Pill Badge', category: 'Header & Badges' },
+      { key: 'announcementText', label: 'Top Live Ticker Text', category: 'Header & Badges' },
+      { key: 'heroTitle', label: 'Hero Headline', category: 'Hero & Typography' },
+      { key: 'heroSubtitle', label: 'Hero Subtitle', category: 'Hero & Typography', isMultiline: true },
+      { key: 'primaryCtaText', label: 'Primary CTA Button', category: 'Hero & Typography' },
+      { key: 'secondaryCtaText', label: 'Secondary CTA Button', category: 'Hero & Typography' },
+      { key: 'aboutText', label: 'About Storefront Copy', category: 'About & Bio', isMultiline: true },
+      { key: 'contactEmail', label: 'Contact Email', category: 'Contact & Footer' },
+      { key: 'disclosureText', label: 'Amazon Affiliate Disclosure', category: 'Contact & Footer', isMultiline: true },
+    ],
+  },
+
 };
 
 export const getPortfolioSiteConfig = (templateId: string): PortfolioSiteConfig => {

@@ -277,9 +277,39 @@ export const TemplateDetailPage: React.FC = () => {
                     download_done
                   </span>
                   <p className="font-body-sm text-body-sm text-on-surface-variant leading-snug">
-                    <strong className="text-on-surface font-medium">Instant asset unlock:</strong> Includes complete HTML5/Tailwind production code, customizable Figma design tokens, and SVG icons.
+                    {template.category === 'pinterest' ? (
+                      <>
+                        <strong className="text-on-surface font-medium">Full workable storefront:</strong>{' '}
+                        100% editable products, prices, Amazon Associate tags, country routing &amp; single-file HTML export (plus Next.js 15 source in <code>pinterest-site/</code>).
+                      </>
+                    ) : (
+                      <>
+                        <strong className="text-on-surface font-medium">Instant asset unlock:</strong> Includes complete HTML5/Tailwind production code, customizable Figma design tokens, and SVG icons.
+                      </>
+                    )}
                   </p>
                 </div>
+
+                {template.category === 'pinterest' && (
+                  <div className="p-3.5 rounded-xl bg-gradient-to-r from-rose-50 via-amber-50 to-white border border-amber-200/80 mb-space-lg flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        {isFree ? 'Want the Upgraded Pro Version?' : 'Pro Commerce Upgrade Included'}
+                      </p>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        {isFree
+                          ? 'Unlock Obsidian Dark theme, Masonry feed, Saved Boards & Live Analytics for ₹199.'
+                          : 'Includes everything in Free Basic plus Masonry UI, 3 Themes, Saved Boards & SVG Analytics.'}
+                      </p>
+                    </div>
+                    <Link
+                      to={isFree ? '/templates/pinterest-affiliate-pro' : '/templates/pinterest-affiliate-hub'}
+                      className="shrink-0 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-black transition-colors"
+                    >
+                      {isFree ? 'View Pro (₹199)' : 'View Free'}
+                    </Link>
+                  </div>
+                )}
 
                 {/* Creator Profile Card */}
                 <div className="pt-space-md border-t border-surface-container flex items-center justify-between">
@@ -382,29 +412,29 @@ export const TemplateDetailPage: React.FC = () => {
                     <span className="material-symbols-outlined text-[20px]">auto_stories</span>
                   </div>
                   <h3 className="font-headline-sm text-headline-sm text-on-surface font-medium mb-space-xs">
-                    6 Pre-built Pages
+                    {template.category === 'pinterest' ? 'Complete Storefront' : '6 Pre-built Pages'}
                   </h3>
                   <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed mb-space-sm">
-                    Comprehensive turnkey layouts carefully sculpted for high conversion and visual elegance.
+                    {template.category === 'pinterest'
+                      ? 'Multi-country Amazon catalog, Pin Links builder & interactive product detail modals.'
+                      : 'Comprehensive turnkey layouts carefully sculpted for high conversion and visual elegance.'}
                   </p>
                 </div>
                 <ul className="space-y-1.5 pt-space-sm border-t border-surface-container text-on-surface font-body-sm text-body-sm">
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-                    <span>Editorial Homepage & Story</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-                    <span>Interactive Guest RSVP</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-                    <span>Weekend Schedule & Maps</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-                    <span>Visual Gallery & Keepsakes</span>
-                  </li>
+                  {(template.category === 'pinterest' && template.availableFunctions?.length
+                    ? template.availableFunctions.slice(0, 4)
+                    : [
+                        'Editorial Homepage & Story',
+                        'Interactive Guest RSVP',
+                        'Weekend Schedule & Maps',
+                        'Visual Gallery & Keepsakes',
+                      ]
+                  ).map((feat) => (
+                    <li key={feat} className="flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0"></span>
+                      <span className="truncate">{feat}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
 

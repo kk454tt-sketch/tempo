@@ -301,6 +301,75 @@ export interface SaasData {
   pricing: SaasPricingTier[];
 }
 
+export type PinterestStoreCode = 'US' | 'IN' | 'BR' | 'MX' | 'ID';
+
+export interface PinterestProductLink {
+  countryCode: PinterestStoreCode;
+  url: string;
+  price: number | null;
+  currency: 'USD' | 'INR' | 'BRL' | 'MXN';
+  inStock: boolean;
+}
+
+export interface PinterestProduct {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  category: string;
+  boardName?: string;
+  imageUrl: string;
+  galleryUrls?: string[];
+  badge?: string;
+  rating?: number;
+  isFeatured: boolean;
+  isPublished: boolean;
+  links: Record<PinterestStoreCode, PinterestProductLink>;
+}
+
+export interface PinterestAnalyticsPoint {
+  day: string;
+  views: number;
+  clicks: number;
+}
+
+export interface PinterestCampaignRow {
+  campaign: string;
+  content?: string;
+  views: number;
+  clicks: number;
+  topCountry: PinterestStoreCode;
+}
+
+export interface PinterestSiteData {
+  variant: 'basic' | 'pro';
+  brandName: string;
+  heroBadge: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  primaryCtaText: string;
+  secondaryCtaText: string;
+  pinterestHandle?: string;
+  defaultCountry: PinterestStoreCode;
+  themeMode: 'light' | 'obsidian' | 'editorial';
+  accentColor: string;
+  layoutStyle: 'grid' | 'masonry';
+  announcementEnabled: boolean;
+  announcementText: string;
+  showHowItWorks: boolean;
+  showCountryShop: boolean;
+  showSavedBoards: boolean;
+  showDealBadges: boolean;
+  aboutText: string;
+  contactEmail: string;
+  disclosureText: string;
+  affiliateTags: Record<'US' | 'IN' | 'BR' | 'MX', string>;
+  categories: string[];
+  products: PinterestProduct[];
+  analyticsSeries?: PinterestAnalyticsPoint[];
+  campaigns?: PinterestCampaignRow[];
+}
+
 export interface EventData {
   title: string; // e.g. "Rahul & Priya" or "EnrollDesk Class of 2027"
   tagline: string; // e.g. "Save the Date" or "Classmate Lounge & Portal"
@@ -351,6 +420,7 @@ export interface EventData {
   portfolioData?: PortfolioData;
   restaurantData?: RestaurantData;
   saasData?: SaasData;
+  pinterestData?: PinterestSiteData;
   studentHub?: StudentHubData; // Student lounge & function suite data
   slug?: string;
   proInteractiveEnabled?: boolean;

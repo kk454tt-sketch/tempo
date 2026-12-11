@@ -75,7 +75,10 @@ export const CANONICAL_KEYWORDS: KeywordSuggestion[] = [
   {
     keyword: 'Pinterest Site',
     category: 'pinterest',
-    synonyms: ['pinterest', 'affhub', 'affiliate', 'amazon', 'pin links', 'full stack'],
+    synonyms: [
+      'pinterest', 'pintrest', 'affhub', 'affiliate', 'amazon', 'pin links',
+      'full stack', 'masonry', 'storefront', 'affiliate hub', 'pro affiliate'
+    ],
   },
 ];
 

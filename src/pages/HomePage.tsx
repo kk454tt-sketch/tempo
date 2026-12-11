@@ -399,22 +399,30 @@ export const HomePage: React.FC = () => {
               <div className="max-w-[1440px] mx-auto px-margin-sm md:px-margin lg:px-margin-lg">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-space-xs mb-space-md">
                   <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">
+                        Free Basic
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-[#E60023] text-[10px] font-bold uppercase">
+                        Pro Upgrade · ₹199
+                      </span>
+                    </div>
                     <h2 className="font-headline-lg text-headline-lg text-on-surface tracking-tight">
                       Pinterest Site
                     </h2>
                     <p className="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                      Full-stack Next.js 15 &amp; Supabase affiliate hub built for Pinterest traffic, multi-country Amazon stores, and campaign analytics (source in <code>pinterest-site/</code>).
+                      Choose the Free Basic AffHub starter or upgrade to AffHub Pro Studio (₹199) with Masonry UI, Saved Boards &amp; Live Analytics.
                     </p>
                   </div>
                   <Link
                     to="/templates?category=pinterest"
                     className="font-label-md text-label-md text-on-surface flex items-center gap-1 hover:text-on-surface-variant transition-colors whitespace-nowrap font-medium"
                   >
-                    View Pinterest Site →
+                    View all Pinterest Sites →
                   </Link>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter max-w-5xl">
                   {pinterestTemplates.map((template) => (
                     <TemplateCard
                       key={template.id}

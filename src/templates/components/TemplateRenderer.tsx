@@ -1,5 +1,5 @@
 import React from 'react';
-import { EventData } from '@/types';
+import { EventData, PinterestSiteData } from '@/types';
 import { getTemplateDefinition } from '../registry';
 
 interface TemplateRendererProps {
@@ -7,6 +7,7 @@ interface TemplateRendererProps {
   data: EventData;
   isLivePreview?: boolean;
   onRsvpSubmit?: (rsvpData: Record<string, unknown>) => void;
+  onPinterestDataChange?: (pinterestData: PinterestSiteData) => void;
 }
 
 export const TemplateRenderer: React.FC<TemplateRendererProps> = ({
@@ -14,6 +15,7 @@ export const TemplateRenderer: React.FC<TemplateRendererProps> = ({
   data,
   isLivePreview = false,
   onRsvpSubmit,
+  onPinterestDataChange,
 }) => {
   const definition = getTemplateDefinition(templateId);
 
@@ -38,6 +40,7 @@ export const TemplateRenderer: React.FC<TemplateRendererProps> = ({
       data={data}
       isLivePreview={isLivePreview}
       onRsvpSubmit={onRsvpSubmit}
+      onPinterestDataChange={onPinterestDataChange}
     />
   );
 };
