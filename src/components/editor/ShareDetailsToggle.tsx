@@ -5,10 +5,11 @@ interface ShareDetailsToggleProps {
   onToggle: () => void;
   autoShareText: string;
   compact?: boolean;
+  variant?: 'switch' | 'checkbox';
 }
 
 /**
- * Reusable ON/OFF switch for choosing between sharing only the site link
+ * Reusable ON/OFF switch (or compact checkbox) for choosing between sharing only the site link
  * or sharing the link with auto-generated site details from the editor.
  */
 export const ShareDetailsToggle: React.FC<ShareDetailsToggleProps> = ({
@@ -16,7 +17,31 @@ export const ShareDetailsToggle: React.FC<ShareDetailsToggleProps> = ({
   onToggle,
   autoShareText,
   compact = false,
+  variant = 'switch',
 }) => {
+  if (variant === 'checkbox') {
+    return (
+      <label className="flex items-start gap-2.5 cursor-pointer select-none group min-w-0">
+        <input
+          type="checkbox"
+          checked={includeShareText}
+          onChange={onToggle}
+          className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer shrink-0 accent-indigo-600"
+        />
+        <div className="min-w-0">
+          <p className="text-[13px] lg:text-xs font-semibold text-zinc-900 leading-tight group-hover:text-black">
+            Include site details
+          </p>
+          <p className="text-[11px] text-zinc-500 leading-snug mt-0.5">
+            {includeShareText
+              ? 'On: auto-generated details + link shared'
+              : 'Off: only the link is shared'}
+          </p>
+        </div>
+      </label>
+    );
+  }
+
   return (
     <div
       className={`rounded-xl border border-zinc-200 bg-white ${

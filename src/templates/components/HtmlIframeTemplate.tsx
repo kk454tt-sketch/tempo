@@ -163,6 +163,12 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
                   box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25) !important;
                   background-color: rgba(16, 185, 129, 0.12) !important;
                 }
+                [data-sync-key].tempo-field-focused {
+                  outline: 1.5px dashed #facc15 !important;
+                  outline-offset: 4px !important;
+                  border-radius: 6px !important;
+                  background-color: rgba(250, 204, 21, 0.08) !important;
+                }
               `;
               doc.head.appendChild(styleEl);
             }
@@ -787,6 +793,36 @@ export const HtmlIframeTemplate: React.FC<HtmlIframeTemplateProps> = ({
               });
             }
           });
+
+          // Highlight currently focused editor panel field inside live preview
+          doc.querySelectorAll('.tempo-field-focused').forEach((n) => n.classList.remove('tempo-field-focused'));
+          const existingPill = doc.getElementById('tempo-active-field-pill');
+          if (existingPill) existingPill.remove();
+
+          const focusedField = (data as any)?.__editorFocusedField as
+            | { key: string; label: string }
+            | null
+            | undefined;
+
+          if (isLivePreview && focusedField?.key && doc.body) {
+            const targetEl = doc.querySelector<HTMLElement>(`[data-sync-key="${focusedField.key}"]`);
+            if (targetEl) {
+              targetEl.classList.add('tempo-field-focused');
+              const rect = targetEl.getBoundingClientRect();
+              if (rect.width > 0 && rect.height > 0) {
+                const pill = doc.createElement('div');
+                pill.id = 'tempo-active-field-pill';
+                pill.textContent = `Editing: ${focusedField.label}`;
+                const topPos = Math.min(rect.bottom + 8, Math.max(8, doc.documentElement.clientHeight - 36));
+                const leftPos = Math.max(8, Math.min(rect.left, Math.max(8, doc.documentElement.clientWidth - 220)));
+                pill.setAttribute(
+                  'style',
+                  `position:fixed;top:${topPos}px;left:${leftPos}px;z-index:999999;pointer-events:none;background:#18181b;color:#ffffff;font-size:11px;font-weight:600;line-height:1.2;padding:5px 10px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.28);font-family:Inter,system-ui,-apple-system,sans-serif;white-space:nowrap;`
+                );
+                doc.body.appendChild(pill);
+              }
+            }
+          }
         }
 
         // Listen for form submissions (like RSVP forms in HTML templates) and direct to WhatsApp with overfill

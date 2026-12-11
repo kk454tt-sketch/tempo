@@ -8,7 +8,7 @@ import { unlockService } from '@/services/unlockService';
 import { UpiPaymentModal } from '@/components/common/UpiPaymentModal';
 import { getTemplateDefinition, templatesRegistry } from '@/templates/registry';
 import { TemplateRenderer } from '@/templates/components/TemplateRenderer';
-import { EventData, EventPhoto, ScheduleItem, WeddingData, PortfolioData, RestaurantData, SaasData } from '@/types';
+import { EventData, EventPhoto, ScheduleItem, WeddingData, PortfolioData, RestaurantData, SaasData, PinterestSiteData } from '@/types';
 import { BirthdayMainInfoSection, DressCodeData } from '@/components/editor/BirthdayMainInfoSection';
 import { BirthdayDefaultInfoSection } from '@/components/editor/BirthdayDefaultInfoSection';
 import { MusicEditorSection, MusicSettingsData } from '@/components/editor/MusicEditorSection';
@@ -188,6 +188,9 @@ export const WebsiteCreatorPage: React.FC = () => {
   const [saasData, setSaasData] = useState<SaasData | undefined>(
     initialTemplate.defaultData.saasData
   );
+  const [pinterestData, setPinterestData] = useState<PinterestSiteData | undefined>(
+    initialTemplate.defaultData.pinterestData
+  );
 
   // Link & Share State
   const [showPublishSuccessModal, setShowPublishSuccessModal] = useState(false);
@@ -213,6 +216,7 @@ export const WebsiteCreatorPage: React.FC = () => {
           venue,
           address,
           eventType: initialTemplate.defaultData.eventType,
+          pinterestData,
         },
         portfolioData,
       }),
@@ -228,6 +232,7 @@ export const WebsiteCreatorPage: React.FC = () => {
       venue,
       address,
       portfolioData,
+      pinterestData,
     ]
   );
 
@@ -342,6 +347,7 @@ export const WebsiteCreatorPage: React.FC = () => {
     if (initialTemplate.defaultData.rsvpSettings?.deadline) {
       setRsvpDeadline(initialTemplate.defaultData.rsvpSettings.deadline);
     }
+    setPinterestData(initialTemplate.defaultData.pinterestData);
     showToast('🔄 Restored all original template defaults!');
   };
 
@@ -373,6 +379,7 @@ export const WebsiteCreatorPage: React.FC = () => {
       if (initialTemplate.defaultData.rsvpSettings?.deadline) {
         setRsvpDeadline(initialTemplate.defaultData.rsvpSettings.deadline);
       }
+      setPinterestData(initialTemplate.defaultData.pinterestData);
       const match = (initialTemplate.defaultData.title || '').match(/\b(\d{1,3})(?:st|nd|rd|th)?\b/i);
       if (match) {
         setMilestoneAge(match[1]);
@@ -458,6 +465,7 @@ export const WebsiteCreatorPage: React.FC = () => {
           if (parsed.welcomeNote) setWelcomeNote(parsed.welcomeNote);
           if (parsed.subdomain) setSubdomain(parsed.subdomain);
           if (parsed.whatsappNumber) setWhatsappNumber(parsed.whatsappNumber);
+          if (parsed.pinterestData) setPinterestData(parsed.pinterestData);
         } else {
           // If no draft exists for THIS user, reset to clean template defaults
           setSiteTitle(initialTemplate.defaultData.title || "Emma's 25th Birthday Soirée");
@@ -568,6 +576,9 @@ export const WebsiteCreatorPage: React.FC = () => {
             if (site.eventData.saasData) {
               setSaasData(site.eventData.saasData);
             }
+            if (site.eventData.pinterestData) {
+              setPinterestData(site.eventData.pinterestData);
+            }
           }
         }
       });
@@ -584,8 +595,8 @@ export const WebsiteCreatorPage: React.FC = () => {
   // Compile full eventData payload
   const currentEventData: EventData = {
     ...initialTemplate.defaultData,
-    title: siteTitle,
-    tagline: siteTagline,
+    title: pinterestData?.brandName || siteTitle,
+    tagline: pinterestData?.heroSubtitle || siteTagline,
     date: eventDate,
     time: eventTime,
     venue: venue,
@@ -601,6 +612,7 @@ export const WebsiteCreatorPage: React.FC = () => {
     portfolioData: portfolioData,
     restaurantData: restaurantData,
     saasData: saasData,
+    pinterestData: pinterestData,
     appearance: {
       atmosphere: 'playful-terracotta',
       palette: accentPalette,
@@ -640,7 +652,8 @@ export const WebsiteCreatorPage: React.FC = () => {
     }
 
     // 1. If publishing a paid template that is not yet unlocked:
-    if (publishNow && !isFreeTemplate && !isUnlocked) {
+    const unlockedNow = isUnlocked || unlockService.isTemplateUnlocked(initialTemplate.id, isFreeTemplate, effectiveUserId);
+    if (publishNow && !isFreeTemplate && !unlockedNow) {
       setShowUpiModal(true);
       showToast('Please unlock this Pro template to publish your website.');
       return;
@@ -652,7 +665,7 @@ export const WebsiteCreatorPage: React.FC = () => {
         ? `tempo_draft_${effectiveUserId}_${initialTemplate.id}`
         : `tempo_draft_guest_${initialTemplate.id}`;
       localStorage.setItem(draftKey, JSON.stringify({
-        siteTitle, siteTagline, eventDate, eventTime, venue, address, welcomeNote, subdomain, photos, musicUrl, whatsappNumber
+        siteTitle, siteTagline, eventDate, eventTime, venue, address, welcomeNote, subdomain, photos, musicUrl, whatsappNumber, pinterestData
       }));
     } catch (e) {
       console.debug('Local storage draft save:', e);
@@ -666,13 +679,14 @@ export const WebsiteCreatorPage: React.FC = () => {
 
     const targetStatus = publishNow ? 'published' : publishStatus;
     const finalSlug = subdomain.trim() || `site-${Date.now()}`;
+    const effectiveTitle = pinterestData?.brandName || siteTitle;
 
     try {
       let savedSiteId = activeWebsiteId;
 
       if (activeWebsiteId) {
         const updated = await eventService.updateWebsite(activeWebsiteId, {
-          title: siteTitle,
+          title: effectiveTitle,
           status: targetStatus,
           slug: finalSlug,
           eventData: currentEventData,
@@ -686,7 +700,7 @@ export const WebsiteCreatorPage: React.FC = () => {
         const created = await eventService.createWebsite({
           userId: effectiveUserId,
           templateId: initialTemplate.id,
-          title: siteTitle,
+          title: effectiveTitle,
           eventType: initialTemplate.categoryLabel,
           slug: finalSlug,
           eventData: currentEventData,
@@ -705,7 +719,7 @@ export const WebsiteCreatorPage: React.FC = () => {
             id: savedSiteId || `site_${Date.now()}`,
             userId: effectiveUserId || 'anonymous',
             templateId: initialTemplate.id,
-            title: siteTitle,
+            title: effectiveTitle,
             eventType: initialTemplate.categoryLabel,
             slug: finalSlug,
             status: 'published',
@@ -725,7 +739,7 @@ export const WebsiteCreatorPage: React.FC = () => {
         await eventService.saveDraft({
           siteId: savedSiteId,
           templateId: initialTemplate.id,
-          title: siteTitle,
+          title: effectiveTitle,
           slug: finalSlug,
           eventType: initialTemplate.categoryLabel,
           eventData: currentEventData as unknown as Record<string, unknown>,
@@ -761,6 +775,8 @@ export const WebsiteCreatorPage: React.FC = () => {
         eventData={currentEventData}
         portfolioData={portfolioData}
         onChangePortfolioData={setPortfolioData}
+        pinterestData={pinterestData}
+        onChangePinterestData={setPinterestData}
         onSave={handleSave}
         isSaving={isSaving}
         isPublishing={isPublishing}
@@ -773,8 +789,8 @@ export const WebsiteCreatorPage: React.FC = () => {
 
       {/* Floating Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#14305A] text-white px-5 py-3 rounded-2xl shadow-2xl border-2 border-white flex items-center gap-2 animate-bounce">
-          <span className="material-symbols-outlined text-[20px] text-[#ffd84d]">info</span>
+        <div className="fixed bottom-20 lg:bottom-6 right-4 sm:right-6 max-w-[calc(100vw-2rem)] z-50 bg-[#14305A] text-white px-4 sm:px-5 py-3 rounded-2xl shadow-2xl border-2 border-white flex items-center gap-2 animate-bounce">
+          <span className="material-symbols-outlined text-[20px] text-[#ffd84d] shrink-0">info</span>
           <span className="text-xs font-bold">{toastMessage}</span>
         </div>
       )}
@@ -914,6 +930,7 @@ export const WebsiteCreatorPage: React.FC = () => {
         templateName={initialTemplate.name}
         priceLabel={initialTemplate.priceLabel || `₹${initialTemplate.price || 99}`}
         priceAmount={initialTemplate.price || 99}
+        userId={user?.id}
       />
     </>
   );

@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { EventData, PortfolioData, TemplateDefinition } from '@/types';
+import { EventData, PinterestSiteData, PortfolioData, TemplateDefinition } from '@/types';
 import { DeveloperPortfolioTemplate } from '@/templates/components/DeveloperPortfolioTemplate';
 import { StitchMinimalPortfolioEditor } from './StitchMinimalPortfolioEditor';
+import { PinterestSiteEditor } from './PinterestSiteEditor';
+import {
+  DEFAULT_PINTEREST_FREE_DATA,
+  DEFAULT_PINTEREST_PRO_DATA,
+} from '@/templates/components/pinterestDefaults';
+import { generatePinterestExportHtml } from '@/templates/components/pinterestExportHtml';
 import {
   DEFAULT_PORTFOLIO_CARD_1,
   DEFAULT_PORTFOLIO_CARD_2,
@@ -15,6 +21,8 @@ interface PortfolioStudioViewProps {
   eventData: EventData;
   portfolioData?: PortfolioData;
   onChangePortfolioData: (data: PortfolioData) => void;
+  pinterestData?: PinterestSiteData;
+  onChangePinterestData?: (data: PinterestSiteData) => void;
   onSave: (publishNow: boolean) => Promise<void>;
   isSaving: boolean;
   isPublishing: boolean;
@@ -30,6 +38,8 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
   eventData,
   portfolioData,
   onChangePortfolioData,
+  pinterestData,
+  onChangePinterestData,
   onSave,
   isSaving,
   isPublishing,
@@ -41,14 +51,16 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
   const [viewportMode, setViewportMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview'>('editor');
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [fieldSearch, setFieldSearch] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [includeShareText, setIncludeShareText] = useState(false);
+  const [focusedField, setFocusedField] = useState<{ key: string; label: string } | null>(null);
 
   const siteConfig = getPortfolioSiteConfig(template.id);
   const liveUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/e/${subdomain || template.id}`
     : `https://tempo-fbfbb.web.app/e/${subdomain || template.id}`;
+  const displayUrl = liveUrl.replace(/^https?:\/\//, '');
 
   const autoShareText = React.useMemo(
     () =>
@@ -75,8 +87,32 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
     }
   };
 
+  const isPinterestSite = template.category === 'pinterest';
+  const resolvedPinterestData: PinterestSiteData = React.useMemo(() => {
+    const base =
+      template.id === 'pinterest-affiliate-pro'
+        ? DEFAULT_PINTEREST_PRO_DATA
+        : DEFAULT_PINTEREST_FREE_DATA;
+    return pinterestData || eventData.pinterestData || base;
+  }, [template.id, pinterestData, eventData.pinterestData]);
+
   // Generate and download standalone clean HTML
   const handleDownloadHtml = () => {
+    if (isPinterestSite) {
+      const html = generatePinterestExportHtml(resolvedPinterestData);
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${template.id}.html`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      onToast('Pinterest storefront HTML exported successfully!');
+      return;
+    }
+
     const htmlFileMap: Record<string, string> = {
       'design-gallery-portfolio': '/html-templates/design-gallery-portfolio.html',
       '3d-in-motion-portfolio': '/html-templates/3d-in-motion-portfolio.html',
@@ -116,6 +152,15 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
   };
 
   const handleResetValues = () => {
+    if (isPinterestSite && onChangePinterestData) {
+      const base =
+        template.id === 'pinterest-affiliate-pro'
+          ? DEFAULT_PINTEREST_PRO_DATA
+          : DEFAULT_PINTEREST_FREE_DATA;
+      onChangePinterestData(JSON.parse(JSON.stringify(base)));
+      onToast('Reset Pinterest storefront to original template defaults.');
+      return;
+    }
     onChangePortfolioData({
       templateId: template.id,
       creatorName: siteConfig.creatorName,
@@ -162,7 +207,22 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
   }, [template.id, portfolioData?.templateId]);
 
   const isWebDeveloper = template.id === 'web-developer-portfolio';
-  const activeCardIdx = portfolioData?.activeCardIndex === 1 ? 1 : 0;
+  const activeCardIdx: 0 | 1 = portfolioData?.activeCardIndex === 1 ? 1 : 0;
+
+  const handleSelectCard = (idx: 0 | 1) => {
+    const baseCard =
+      idx === 0
+        ? portfolioData?.card1 || DEFAULT_PORTFOLIO_CARD_1
+        : portfolioData?.card2 || DEFAULT_PORTFOLIO_CARD_2;
+    onChangePortfolioData({
+      ...(portfolioData || {}),
+      activeCardIndex: idx,
+      discipline:
+        baseCard.role ||
+        (idx === 0 ? 'Full-stack web developer' : 'Creative frontend developer'),
+      creatorName: baseCard.name || (idx === 0 ? 'Alex Rivers' : 'Kai Vance'),
+    });
+  };
 
   // Listen for inline edits from the iframe canvas (two-way live binding)
   React.useEffect(() => {
@@ -233,18 +293,28 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
   const liveEventData: EventData = React.useMemo(() => {
     return {
       ...eventData,
-      title: portfolioData?.title !== undefined ? portfolioData.title : eventData.title,
-      tagline: portfolioData?.discipline !== undefined ? portfolioData.discipline : eventData.tagline,
+      title: isPinterestSite
+        ? resolvedPinterestData.brandName
+        : portfolioData?.title !== undefined
+        ? portfolioData.title
+        : eventData.title,
+      tagline: isPinterestSite
+        ? resolvedPinterestData.heroSubtitle
+        : portfolioData?.discipline !== undefined
+        ? portfolioData.discipline
+        : eventData.tagline,
       note: portfolioData?.statusNote !== undefined ? portfolioData.statusNote : eventData.note,
       portfolioData: portfolioData,
-    };
-  }, [eventData, portfolioData]);
+      pinterestData: isPinterestSite ? resolvedPinterestData : eventData.pinterestData,
+      __editorFocusedField: focusedField,
+    } as EventData;
+  }, [eventData, portfolioData, isPinterestSite, resolvedPinterestData, focusedField]);
 
   // Responsive frame sizing
   const getContainerMaxWidth = () => {
-    if (viewportMode === 'mobile') return 'max-w-[390px] h-[780px]';
-    if (viewportMode === 'tablet') return 'max-w-[768px] h-[860px]';
-    return 'w-full max-w-[1140px] h-full max-h-[88vh]';
+    if (viewportMode === 'mobile') return 'max-w-[390px] min-h-[620px] h-[min(780px,100%)]';
+    if (viewportMode === 'tablet') return 'max-w-[768px] min-h-[660px] h-[min(860px,100%)]';
+    return 'w-full max-w-[1140px] h-full min-h-[520px] lg:max-h-[88vh]';
   };
 
   // Fullscreen edge-to-edge preview
@@ -252,9 +322,13 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
     return (
       <div className="fixed inset-0 z-50 bg-black overflow-hidden select-none">
         {template.component ? (
-          <template.component data={eventData} isLivePreview={false} />
+          <template.component
+            data={liveEventData}
+            isLivePreview={false}
+            onPinterestDataChange={onChangePinterestData}
+          />
         ) : (
-          <DeveloperPortfolioTemplate data={eventData} isLivePreview={false} />
+          <DeveloperPortfolioTemplate data={liveEventData} isLivePreview={false} />
         )}
 
         <div className="fixed top-4 right-4 z-50 flex items-center gap-2">
@@ -271,462 +345,493 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
   }
 
   return (
-    <div className="bg-[#f8fafc] text-zinc-900 font-sans antialiased min-h-screen lg:h-screen overflow-y-auto lg:overflow-hidden flex flex-col selection:bg-zinc-900 selection:text-white">
-      {/* BEGIN: TopNavigationBar (Matching stitch_minimal_website_builder_panel/code.html) */}
-      <header className="bg-white border-b border-zinc-200/80 z-20 shrink-0 flex flex-col">
-        {/* Top Primary Global Bar */}
-        <div className="min-h-14 py-2 sm:py-0 px-4 sm:px-6 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 border-b border-zinc-100">
-          {/* Left Logo */}
-          <div className="flex items-center">
-            <button
-              type="button"
-              onClick={onBack}
-              className="font-bold text-xl tracking-tight text-zinc-900 flex items-center gap-0.5 focus:outline-none cursor-pointer"
-            >
-              <span>tempo</span>
-              <span className="text-emerald-500 font-black text-2xl leading-none">.</span>
-            </button>
-          </div>
+    <div className="bg-[#F4F5F7] text-zinc-900 font-sans antialiased h-screen supports-[height:100dvh]:h-[100dvh] overflow-hidden flex flex-col selection:bg-indigo-600 selection:text-white">
+      {/* Desktop TopNavigationBar (Single unified sleek bar matching desktop design) */}
+      <header className="hidden lg:flex h-14 px-5 bg-white border-b border-zinc-200/80 z-20 shrink-0 items-center justify-between gap-4">
+        {/* Left: Brand, Templates back link, Template name, Status & Card Switcher */}
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            className="font-bold text-xl tracking-tight text-zinc-900 flex items-center gap-0.5 focus:outline-none cursor-pointer shrink-0"
+          >
+            <span>tempo</span>
+            <span className="text-emerald-500 font-black text-2xl leading-none">.</span>
+          </button>
 
-          {/* Center Search Bar */}
-          <div className="flex-1 max-w-xl mx-2 sm:mx-8 order-3 sm:order-2 w-full sm:w-auto min-w-[200px]">
-            <div className="relative w-full">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                  />
-                </svg>
-              </div>
-              <input
-                className="w-full text-xs pl-10 pr-12 py-2 bg-zinc-50/70 border border-zinc-200 rounded-lg focus:bg-white focus:outline-none focus:ring-1 focus:ring-zinc-800 focus:border-zinc-800 placeholder-zinc-400 text-zinc-800 transition"
-                placeholder="Search templates by name, style, topic..."
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
-                <kbd className="text-[11px] font-sans px-1.5 py-0.5 bg-white border border-zinc-200 rounded text-zinc-400 font-medium">
-                  ⌘K
-                </kbd>
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={onBack}
+            className="text-zinc-500 text-xs font-medium hover:text-zinc-900 transition flex items-center gap-1 cursor-pointer shrink-0 ml-1"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+            </svg>
+            <span>Templates</span>
+          </button>
 
-          {/* Right Navigation Links & Profile */}
-          <div className="flex items-center space-x-3 sm:space-x-5 text-xs text-zinc-700 font-normal order-2 sm:order-3 shrink-0">
-            <button
-              type="button"
-              onClick={handleDownloadHtml}
-              className="hidden md:inline-flex items-center gap-1 hover:text-black transition cursor-pointer text-zinc-600"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-              <span>Export HTML</span>
-            </button>
-            <span className="hidden sm:inline-block text-zinc-300">|</span>
-            <div className="w-7 h-7 rounded-full bg-zinc-200 text-zinc-800 flex items-center justify-center text-xs font-medium cursor-pointer ring-1 ring-zinc-300/80">
-              ST
+          <span className="font-semibold text-zinc-900 text-[13px] truncate">
+            {template.name}
+          </span>
+
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold shrink-0 ${
+              publishStatus === 'published'
+                ? 'bg-emerald-100 text-emerald-800'
+                : 'bg-amber-100/90 text-amber-800'
+            }`}
+          >
+            {publishStatus === 'published' ? 'Published' : 'Draft'}
+          </span>
+
+          {isWebDeveloper && (
+            <div className="flex items-center gap-0.5 bg-zinc-100 p-0.5 rounded-xl border border-zinc-200/80 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleSelectCard(0)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  activeCardIdx === 0
+                    ? 'bg-white text-zinc-900 shadow-sm'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                Card 1
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectCard(1)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                  activeCardIdx === 1
+                    ? 'bg-white text-zinc-900 shadow-sm'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                Card 2
+              </button>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* Secondary Project Sub-bar */}
-        <div className="min-h-12 py-2 sm:py-0 px-4 sm:px-6 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 bg-white text-xs overflow-x-auto">
-          {/* Left: Breadcrumb / Title with Draft tag */}
-          <div className="flex items-center space-x-2">
-            <button
-              type="button"
-              onClick={onBack}
-              className="text-zinc-500 font-normal hover:text-zinc-900 transition flex items-center gap-1 cursor-pointer"
-            >
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-              </svg>
-              <span>Templates</span>
-            </button>
-            <span className="text-zinc-300">/</span>
-            <span className="font-medium text-zinc-900 text-[13px]">{template.name}</span>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-normal bg-amber-50 text-amber-700 border border-amber-200/80 ml-1.5">
-              <span className="w-1.5 h-1.5 rounded-full border border-amber-600 border-dashed" />
-              {publishStatus === 'published' ? 'Published' : 'Draft'}
-            </span>
+        {/* Right: Export HTML, Preview, Save draft, Publish to web, Avatar */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadHtml}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+            <span>Export HTML</span>
+          </button>
 
-            {/* Optional Card Switcher Pill for Web Developer Portfolio */}
-            {isWebDeveloper && (
-              <div className="flex items-center gap-1 ml-3 bg-zinc-100 p-0.5 rounded-md border border-zinc-200">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const baseCard = portfolioData?.card1 || DEFAULT_PORTFOLIO_CARD_1;
-                    onChangePortfolioData({
-                      ...(portfolioData || {}),
-                      activeCardIndex: 0,
-                      discipline: baseCard.role || 'Full-stack web developer',
-                      creatorName: baseCard.name || 'Alex Rivers',
-                    });
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium transition cursor-pointer ${
-                    activeCardIdx === 0
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  Card 1
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const baseCard = portfolioData?.card2 || DEFAULT_PORTFOLIO_CARD_2;
-                    onChangePortfolioData({
-                      ...(portfolioData || {}),
-                      activeCardIndex: 1,
-                      discipline: baseCard.role || 'Creative frontend developer',
-                      creatorName: baseCard.name || 'Kai Vance',
-                    });
-                  }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-medium transition cursor-pointer ${
-                    activeCardIdx === 1
-                      ? 'bg-white text-zinc-900 shadow-2xs'
-                      : 'text-zinc-600 hover:text-zinc-900'
-                  }`}
-                >
-                  Card 2
-                </button>
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsFullscreen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-800 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl transition focus:outline-none cursor-pointer"
+          >
+            <svg className="w-3.5 h-3.5 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+              <path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+            </svg>
+            <span>Preview</span>
+          </button>
 
-          {/* Right: Secondary Actions */}
-          <div className="flex items-center space-x-2 shrink-0 overflow-x-auto max-w-full">
-            <a
-              href={subdomain ? `/e/${subdomain}` : `/templates/${template.id}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200/80 rounded-md transition focus:outline-none cursor-pointer"
-            >
-              <svg className="w-3.5 h-3.5 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
-              <span>Open Live Link</span>
-            </a>
+          <button
+            type="button"
+            onClick={() => onSave(false)}
+            disabled={isSaving}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-zinc-800 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-xl transition focus:outline-none cursor-pointer disabled:opacity-50"
+          >
+            <svg className="w-3.5 h-3.5 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+            </svg>
+            <span>{isSaving ? 'Saving...' : 'Save draft'}</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200/80 rounded-md transition focus:outline-none cursor-pointer"
-            >
-              <svg className="w-3.5 h-3.5 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
-              <span>Preview Site</span>
-            </button>
+          <button
+            type="button"
+            onClick={() => onSave(true)}
+            disabled={isPublishing}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-zinc-900 hover:bg-black rounded-xl shadow-sm transition focus:outline-none cursor-pointer disabled:opacity-50"
+          >
+            <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+            </svg>
+            <span>{isPublishing ? 'Publishing...' : 'Publish to web'}</span>
+          </button>
 
-            <button
-              type="button"
-              onClick={() => onSave(false)}
-              disabled={isSaving}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200/80 rounded-md transition focus:outline-none cursor-pointer disabled:opacity-50"
-            >
-              <svg className="w-3.5 h-3.5 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
-              <span>{isSaving ? 'Saving...' : 'Save Draft'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSave(true)}
-              disabled={isPublishing}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-black hover:bg-zinc-800 rounded-md shadow-sm transition focus:outline-none cursor-pointer disabled:opacity-50"
-            >
-              <svg className="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path d="M13 10V3L4 14h7v7l9-11h-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-              </svg>
-              <span>{isPublishing ? 'Publishing...' : 'Publish to Web'}</span>
-            </button>
+          <div className="w-8 h-8 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-800 flex items-center justify-center text-xs font-semibold shrink-0 ml-0.5">
+            ST
           </div>
         </div>
       </header>
-      {/* END: TopNavigationBar */}
+      {/* END: Desktop TopNavigationBar */}
 
-      {/* Mobile Switcher Bar (Mobile only: lg:hidden) */}
-      <div className="lg:hidden flex items-center justify-center p-2 bg-zinc-100 border-b border-zinc-200 shrink-0 z-20">
-        <div className="inline-flex rounded-lg p-1 bg-zinc-200/90 text-xs font-semibold shadow-inner">
+      {/* Compact Mobile Navigation & Editor/Canvas Switcher (Mobile only: lg:hidden) */}
+      <div className="lg:hidden flex items-center justify-between gap-2 px-3 py-2 bg-white border-b border-zinc-200/80 shrink-0 z-20">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back to templates"
+          className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-700 hover:text-zinc-900 px-1.5 py-1 rounded-lg hover:bg-zinc-100 transition cursor-pointer shrink-0"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path d="M15 19l-7-7 7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+          </svg>
+          <span className="hidden sm:inline">Templates</span>
+        </button>
+
+        <div className="inline-flex rounded-xl p-0.5 bg-zinc-100 border border-zinc-200/80 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setMobileTab('editor')}
-            className={`px-4 py-1.5 rounded-md transition cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 whitespace-nowrap ${
               mobileTab === 'editor'
                 ? 'bg-white text-zinc-900 shadow-sm'
-                : 'text-zinc-600 hover:text-zinc-900'
+                : 'text-zinc-500 hover:text-zinc-900'
             }`}
           >
-            <span className="material-symbols-outlined text-[15px]">edit_note</span>
-            <span>Content Editor</span>
+            <span>Content editor</span>
           </button>
           <button
             type="button"
             onClick={() => setMobileTab('preview')}
-            className={`px-4 py-1.5 rounded-md transition cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 whitespace-nowrap ${
               mobileTab === 'preview'
                 ? 'bg-white text-zinc-900 shadow-sm'
-                : 'text-zinc-600 hover:text-zinc-900'
+                : 'text-zinc-500 hover:text-zinc-900'
             }`}
           >
-            <span className="material-symbols-outlined text-[15px]">visibility</span>
-            <span>Live Canvas</span>
+            <span>Live canvas</span>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => onSave(false)}
+          disabled={isSaving}
+          className="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700 transition cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          {isSaving ? 'Saving' : 'Save'}
+        </button>
       </div>
 
       {/* BEGIN: MainWorkspaceLayout */}
-      <main className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden min-h-0">
-        {/* BEGIN: LeftInspectorColumn (Matching stitch_minimal_website_builder_panel/code.html) */}
+      <main className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+        {/* BEGIN: LeftInspectorColumn */}
         <aside
-          className={`w-full lg:w-[460px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-zinc-200 flex-col h-auto lg:h-full overflow-hidden z-10 ${
+          className={`w-full lg:w-[375px] xl:w-[395px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-zinc-200 flex-col h-full min-h-0 overflow-hidden z-10 ${
             mobileTab === 'editor' ? 'flex' : 'hidden lg:flex'
           }`}
           data-purpose="content-inspector"
         >
-          {/* Subheader / Live Sync Indicator */}
-          <div className="px-5 py-4 border-b border-zinc-100 bg-white shrink-0">
-            <div className="flex items-center justify-between mb-1">
-              <h1 className="text-xs uppercase tracking-wider font-semibold text-zinc-900">Content Editor</h1>
-              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 font-normal">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Syncing live
-              </span>
-            </div>
-            <p className="text-xs text-zinc-500">Edit key copy and contact links for this template</p>
-          </div>
-
-          {/* Site Link & Public Sharing Section */}
-          <div className="px-5 py-3.5 bg-zinc-50/90 border-b border-zinc-200 shrink-0 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-zinc-700">link</span>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-900">Site Link</span>
-              </div>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide ${
-                  publishStatus === 'published'
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                    : 'bg-amber-100 text-amber-800 border border-amber-300'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    publishStatus === 'published' ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
-                  }`}
-                />
-                {publishStatus === 'published' ? 'Live & Published' : 'Unpublished Draft'}
-              </span>
-            </div>
-
-            {/* Public Link Box */}
-            <div className="flex items-center gap-1.5">
-              <div
-                className="flex-1 px-3 py-1.5 bg-white border border-zinc-200 rounded-lg font-mono text-[11px] text-zinc-800 truncate select-all shadow-2xs"
-                title={liveUrl}
-              >
-                {liveUrl}
-              </div>
+          {/* Editor Header */}
+          <div className="px-4 py-3.5 border-b border-zinc-200/80 bg-white shrink-0 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-base font-bold text-zinc-900 leading-tight tracking-tight">
+                Content editor
+              </h1>
               <button
                 type="button"
-                onClick={handleCopyLink}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-2xs ${
-                  copiedLink
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-zinc-900 text-white hover:bg-black'
-                }`}
+                onClick={() => onSave(false)}
+                disabled={isSaving}
+                title="Save draft"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer hover:bg-emerald-100/80 transition disabled:opacity-70"
               >
-                <span className="material-symbols-outlined text-[14px]">
-                  {copiedLink ? 'check' : 'content_copy'}
-                </span>
-                <span>{copiedLink ? 'Copied' : 'Copy'}</span>
+                <span className={`w-1.5 h-1.5 rounded-full bg-emerald-500 ${isSaving ? 'animate-ping' : ''}`} />
+                <span>{isSaving ? 'Saving...' : 'Saved just now'}</span>
               </button>
             </div>
+            <p className="lg:hidden text-xs text-zinc-500 truncate">{template.name}</p>
+            <p className="hidden lg:block text-xs text-zinc-500 leading-snug">
+              Edit key copy and contact links. The preview updates as you type.
+            </p>
+          </div>
 
-            {/* Share Details Toggle (ON = Auto-generated details + link, OFF = Link only) */}
-            <ShareDetailsToggle
-              includeShareText={includeShareText}
-              onToggle={() => setIncludeShareText((prev) => !prev)}
-              autoShareText={autoShareText}
-              compact
-            />
+          {/* Scrollable Cards Area */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-[#F4F5F7] px-3.5 sm:px-4 py-3.5 space-y-3">
+            {/* Site Link Card */}
+            <div className="bg-white rounded-2xl border border-zinc-200/80 p-3.5 sm:p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13.5px] font-semibold text-zinc-900">Site link</span>
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${
+                    publishStatus === 'published'
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100/80 text-amber-800'
+                  }`}
+                >
+                  {publishStatus === 'published' ? 'Live & published' : 'Unpublished draft'}
+                </span>
+              </div>
 
-            {/* Quick Share Buttons: WhatsApp & Open Live */}
-            <div className="grid grid-cols-2 gap-2 pt-0.5">
-              <a
-                href={`https://api.whatsapp.com/send?text=${encodeURIComponent(waShareMessage)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-[#25D366] hover:bg-[#20ba59] text-white text-[11px] font-bold transition-all shadow-2xs"
-              >
-                <span className="material-symbols-outlined text-[15px]">chat</span>
-                <span>Share via WhatsApp</span>
-              </a>
+              {/* Public Link Input + Icon Buttons */}
+              <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className="flex-1 min-w-0 px-3 py-2 bg-white border border-zinc-200 rounded-xl text-[13px] text-zinc-700 truncate select-all"
+                  title={liveUrl}
+                >
+                  {displayUrl}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  aria-label="Copy site link"
+                  title="Copy site link"
+                  className={`w-9 h-9 shrink-0 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+                    copiedLink
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-600'
+                      : 'bg-white border-zinc-200 hover:bg-zinc-50 text-zinc-700'
+                  }`}
+                >
+                  {copiedLink ? (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                    </svg>
+                  ) : (
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.8"
+                      />
+                    </svg>
+                  )}
+                </button>
+                <a
+                  href={liveUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Open live site"
+                  title="Open live site"
+                  className="w-9 h-9 shrink-0 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 flex items-center justify-center transition"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="1.8"
+                    />
+                  </svg>
+                </a>
+              </div>
 
-              <a
-                href={liveUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-white hover:bg-zinc-100 text-zinc-800 border border-zinc-200 text-[11px] font-semibold transition-all shadow-2xs"
-              >
-                <span>Open Live Site</span>
-                <span className="material-symbols-outlined text-[14px]">open_in_new</span>
-              </a>
+              {/* WhatsApp & Include Site Details (Stacked on Mobile, Side-by-Side on Desktop) */}
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+                <a
+                  href={`https://api.whatsapp.com/send?text=${encodeURIComponent(waShareMessage)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="order-1 lg:order-2 w-full lg:w-auto lg:shrink-0 flex items-center justify-center gap-2 py-2.5 lg:py-2 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-[13px] lg:text-xs font-semibold transition"
+                >
+                  <svg className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                  <span className="lg:hidden">Share via WhatsApp</span>
+                  <span className="hidden lg:inline">WhatsApp</span>
+                </a>
+
+                <div className="order-2 lg:order-1 min-w-0 flex-1">
+                  <ShareDetailsToggle
+                    includeShareText={includeShareText}
+                    onToggle={() => setIncludeShareText((prev) => !prev)}
+                    autoShareText={autoShareText}
+                    variant="checkbox"
+                  />
+                </div>
+              </div>
+
+              {includeShareText && autoShareText && (
+                <p className="text-[11px] text-zinc-600 bg-zinc-50 border border-zinc-200/80 rounded-xl px-3 py-2 whitespace-pre-line leading-snug break-words">
+                  {autoShareText}
+                </p>
+              )}
             </div>
+
+            {/* Search Fields Box */}
+            <div className="relative">
+              <input
+                type="text"
+                value={fieldSearch}
+                onChange={(e) => setFieldSearch(e.target.value)}
+                placeholder="Search fields, e.g. headline or link"
+                className="w-full bg-white border border-zinc-200 rounded-xl px-3.5 py-2.5 pr-9 text-[13px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+              />
+              {fieldSearch && (
+                <button
+                  type="button"
+                  onClick={() => setFieldSearch('')}
+                  aria-label="Clear field search"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-zinc-400 hover:text-zinc-700 cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 18L18 6M6 6l12 12" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            {isPinterestSite ? (
+              <PinterestSiteEditor
+                templateId={template.id}
+                pinterestData={resolvedPinterestData}
+                onChange={(next) => onChangePinterestData?.(next)}
+                onToast={onToast}
+                searchQuery={fieldSearch}
+                onClearSearch={() => setFieldSearch('')}
+              />
+            ) : (
+              <StitchMinimalPortfolioEditor
+                templateId={template.id}
+                title={portfolioData?.title || ''}
+                tagline={portfolioData?.discipline || ''}
+                note={portfolioData?.statusNote || ''}
+                venue={eventData.venue || ''}
+                address={eventData.address || ''}
+                date={eventData.date || ''}
+                photos={eventData.photos || []}
+                portfolioData={portfolioData}
+                onChangeTitle={(t) => {
+                  onChangePortfolioData({ ...(portfolioData || {}), title: t });
+                }}
+                onChangeTagline={(tg) => {
+                  onChangePortfolioData({ ...(portfolioData || {}), discipline: tg });
+                }}
+                onChangeNote={(n) => {
+                  onChangePortfolioData({ ...(portfolioData || {}), statusNote: n });
+                }}
+                onChangePortfolioData={onChangePortfolioData}
+                onToast={onToast}
+                searchQuery={fieldSearch}
+                onClearSearch={() => setFieldSearch('')}
+                isWebDeveloper={isWebDeveloper}
+                activeCardIdx={activeCardIdx}
+                onSelectCard={handleSelectCard}
+                onFocusField={setFocusedField}
+              />
+            )}
           </div>
 
-          {/* Scrollable Form Container with 3 Accordions */}
-          <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
-            <StitchMinimalPortfolioEditor
-              templateId={template.id}
-              title={portfolioData?.title || ''}
-              tagline={portfolioData?.discipline || ''}
-              note={portfolioData?.statusNote || ''}
-              venue={eventData.venue || ''}
-              address={eventData.address || ''}
-              date={eventData.date || ''}
-              photos={eventData.photos || []}
-              portfolioData={portfolioData}
-              onChangeTitle={(t) => {
-                onChangePortfolioData({ ...(portfolioData || {}), title: t });
-              }}
-              onChangeTagline={(tg) => {
-                onChangePortfolioData({ ...(portfolioData || {}), discipline: tg });
-              }}
-              onChangeNote={(n) => {
-                onChangePortfolioData({ ...(portfolioData || {}), statusNote: n });
-              }}
-              onChangePhotos={() => {
-                onChangePortfolioData({ ...(portfolioData || {}) });
-              }}
-              onChangePortfolioData={onChangePortfolioData}
-              onToast={onToast}
-            />
-          </div>
-
-          {/* Left Inspector Footer Status Bar */}
-          <div className="px-5 py-3 border-t border-zinc-200 bg-white flex items-center justify-between text-[11px] text-zinc-400 shrink-0">
-            <span>Draft auto-saved 1m ago</span>
+          {/* Sticky Bottom Footer Bar */}
+          <div className="px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t border-zinc-200 bg-white flex items-center justify-between gap-3 shrink-0">
             <button
               type="button"
               onClick={handleResetValues}
-              className="text-zinc-700 hover:text-black font-medium underline underline-offset-2 cursor-pointer"
+              className="text-[13px] font-semibold text-red-600 hover:text-red-700 transition cursor-pointer py-1.5"
             >
               Reset values
             </button>
+            <button
+              type="button"
+              onClick={() => onSave(true)}
+              disabled={isPublishing}
+              className="lg:hidden px-5 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[13px] font-semibold shadow-sm transition cursor-pointer disabled:opacity-50"
+            >
+              {isPublishing ? 'Publishing...' : 'Publish changes'}
+            </button>
+            <span className="hidden lg:inline text-xs text-zinc-400">
+              Auto-saves as you type
+            </span>
           </div>
         </aside>
         {/* END: LeftInspectorColumn */}
 
-        {/* BEGIN: RightCanvasPreview (Matching stitch_minimal_website_builder_panel/code.html) */}
+        {/* BEGIN: RightCanvasPreview */}
         <section
-          className={`flex-1 bg-zinc-100/80 flex-col min-h-[500px] lg:h-full overflow-hidden relative ${
+          className={`flex-1 bg-[#F4F5F7] flex-col h-full min-h-0 overflow-hidden relative ${
             mobileTab === 'preview' ? 'flex' : 'hidden lg:flex'
           }`}
           data-purpose="live-canvas-preview-workspace"
         >
           {/* Canvas Top Control Bar */}
-          <div className="min-h-12 py-2 sm:py-0 border-b border-zinc-200 bg-white/95 px-4 sm:px-6 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0">
+          <div className="h-12 bg-[#F8FAFC] border-b border-zinc-200/80 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0">
             {/* Live status */}
-            <div className="flex items-center space-x-2">
-              <span className="inline-flex w-2 h-2 rounded-full bg-emerald-500" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-700">Live Canvas</span>
-              <span className="text-zinc-300">|</span>
-              <span className="text-[11px] text-zinc-400 font-mono">100% Scale · Read-only preview</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-700 truncate">
+                Live preview
+              </span>
+              <span className="hidden sm:inline text-[11px] text-zinc-400 truncate ml-1">
+                Read-only · 100%
+              </span>
             </div>
 
-            {/* Viewport Switcher Toggles (Mobile, Tablet, Desktop) */}
-            <div className="flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200">
-              <button
-                type="button"
-                onClick={() => setViewportMode('mobile')}
-                className={`p-1.5 rounded transition cursor-pointer ${
-                  viewportMode === 'mobile'
-                    ? 'bg-white text-zinc-900 shadow-2xs'
-                    : 'text-zinc-500 hover:text-zinc-900 hover:bg-white'
-                }`}
-                title="Mobile Viewport"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                  />
-                </svg>
-              </button>
+            {/* Viewport Switcher Toggles (Mobile, Tablet, Desktop) + Fullscreen */}
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center bg-white p-0.5 rounded-xl border border-zinc-200">
+                <button
+                  type="button"
+                  onClick={() => setViewportMode('mobile')}
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${
+                    viewportMode === 'mobile'
+                      ? 'bg-zinc-100 text-zinc-900 shadow-sm'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                  title="Mobile Viewport"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setViewportMode('tablet')}
-                className={`p-1.5 rounded transition cursor-pointer ${
-                  viewportMode === 'tablet'
-                    ? 'bg-white text-zinc-900 shadow-2xs'
-                    : 'text-zinc-500 hover:text-zinc-900 hover:bg-white'
-                }`}
-                title="Tablet Viewport"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                  />
-                </svg>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setViewportMode('tablet')}
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${
+                    viewportMode === 'tablet'
+                      ? 'bg-zinc-100 text-zinc-900 shadow-sm'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                  title="Tablet Viewport"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      d="M12 18h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setViewportMode('desktop')}
-                className={`p-1.5 rounded transition cursor-pointer ${
-                  viewportMode === 'desktop'
-                    ? 'bg-white text-zinc-900 shadow-2xs'
-                    : 'text-zinc-500 hover:text-zinc-900 hover:bg-white'
-                }`}
-                title="Desktop Viewport"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                  />
-                </svg>
-              </button>
-
-              <div className="h-3 w-px bg-zinc-300 mx-1" />
+                <button
+                  type="button"
+                  onClick={() => setViewportMode('desktop')}
+                  className={`p-1.5 rounded-lg transition cursor-pointer ${
+                    viewportMode === 'desktop'
+                      ? 'bg-zinc-100 text-zinc-900 shadow-sm'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                  title="Desktop Viewport"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                </button>
+              </div>
 
               <button
                 type="button"
                 onClick={() => setIsFullscreen(true)}
-                className="p-1.5 rounded text-zinc-500 hover:text-zinc-900 transition hover:bg-white cursor-pointer"
+                className="p-2 rounded-xl bg-white border border-zinc-200 text-zinc-500 hover:text-zinc-900 transition cursor-pointer"
                 title="Full Screen Canvas"
               >
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -742,10 +847,10 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
           </div>
 
           {/* Canvas Viewport Surface */}
-          <div className="flex-1 overflow-y-auto p-2 sm:p-4 md:p-6 flex items-center justify-center min-h-0">
+          <div className="flex-1 overflow-y-auto p-2 sm:p-4 md:p-6 flex justify-center min-h-0">
             {/* Live Rendered Web Page Frame (Browser Mockup Frame from code.html & Screenshot 2) */}
             <article
-              className={`w-full bg-white border border-zinc-200/90 rounded-lg shadow-sm transition-all duration-300 overflow-hidden flex flex-col my-auto ${getContainerMaxWidth()}`}
+              className={`w-full bg-white border border-zinc-200/90 rounded-xl shadow-sm transition-all duration-300 overflow-hidden flex flex-col my-auto ${getContainerMaxWidth()}`}
               id="preview-viewport-container"
             >
               {/* Web Browser Mock Header */}
@@ -765,13 +870,22 @@ export const PortfolioStudioView: React.FC<PortfolioStudioViewProps> = ({
                   </svg>
                   <span>{template.id}.canvas.design/live</span>
                 </div>
-                <div className="w-10" />
+                <div className="hidden sm:block w-10" />
               </div>
 
               {/* RENDERED WEBSITE CONTENT (Clean Live Preview with 100% fidelity) */}
-              <div className="flex-1 w-full h-full relative overflow-hidden bg-white min-h-[480px]">
+              <div
+                className={`flex-1 w-full h-full relative bg-white min-h-[480px] ${
+                  isPinterestSite ? 'overflow-y-auto' : 'overflow-hidden'
+                }`}
+              >
                 {template.component ? (
-                  <template.component data={liveEventData} isLivePreview={true} {...({ viewportMode } as any)} />
+                  <template.component
+                    data={liveEventData}
+                    isLivePreview={true}
+                    onPinterestDataChange={onChangePinterestData}
+                    {...({ viewportMode } as any)}
+                  />
                 ) : (
                   <DeveloperPortfolioTemplate data={liveEventData} isLivePreview={true} viewportMode={viewportMode} />
                 )}

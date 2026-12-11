@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { PortfolioData } from '@/types';
 import {
   getPortfolioSiteConfig,
@@ -31,7 +31,79 @@ export interface StitchMinimalPortfolioEditorProps {
   onChangePhotos?: (p: any[]) => void;
   onChangePortfolioData: (data: PortfolioData) => void;
   onToast: (msg: string) => void;
+  searchQuery?: string;
+  onClearSearch?: () => void;
+  isWebDeveloper?: boolean;
+  activeCardIdx?: 0 | 1;
+  onSelectCard?: (idx: 0 | 1) => void;
+  onFocusField?: (field: { key: string; label: string } | null) => void;
 }
+
+const CATEGORY_ORDER = [
+  'Header & Badges',
+  'Hero & Typography',
+  'About & Bio',
+  'Services & Skills',
+  'Showcases & Projects',
+  'Contact & Footer',
+  'Event & Celebrant',
+  'Date, Time & Schedule',
+  'Venue & Location',
+  'Story & Invitation Note',
+  'RSVP & WhatsApp Confirmation',
+];
+
+const CATEGORY_TITLES: Record<string, string> = {
+  'Header & Badges': 'Header & badges',
+  'Hero & Typography': 'Hero & typography',
+  'About & Bio': 'About & bio',
+  'Services & Skills': 'Services & skills',
+  'Showcases & Projects': 'Showcases & projects',
+  'Contact & Footer': 'Contact & footer',
+  'Event & Celebrant': 'Event & celebrant',
+  'Date, Time & Schedule': 'Date, time & schedule',
+  'Venue & Location': 'Venue & location',
+  'Story & Invitation Note': 'Story & invitation note',
+  'RSVP & WhatsApp Confirmation': 'RSVP & WhatsApp confirmation',
+};
+
+type SiteField = PortfolioSiteConfig['fields'][number];
+
+const formatFieldLabel = (label: string): string => {
+  if (/[\u0900-\u097F]/.test(label)) return label;
+  return label
+    .replace('Player GamerTag / Logo', 'Player gamertag / logo')
+    .replace('Navbar Brand Logo Name', 'Navbar brand name')
+    .replace(/^Nav Link:\s*/i, 'Nav link: ');
+};
+
+const getFieldHelperText = (f: SiteField): string | undefined => {
+  if (f.description) return f.description;
+  if (f.key === 'brandName') return 'Shown top-left in the navbar';
+  return undefined;
+};
+
+const isPairableField = (f: SiteField): boolean =>
+  !f.isMultiline &&
+  !f.description &&
+  (f.key.startsWith('nav') || /^(skill|work|biome|wish)\d+$/i.test(f.key));
+
+const groupFieldsIntoRows = (fields: SiteField[]): SiteField[][] => {
+  const rows: SiteField[][] = [];
+  let i = 0;
+  while (i < fields.length) {
+    const current = fields[i];
+    const next = fields[i + 1];
+    if (isPairableField(current) && next && isPairableField(next)) {
+      rows.push([current, next]);
+      i += 2;
+    } else {
+      rows.push([current]);
+      i += 1;
+    }
+  }
+  return rows;
+};
 
 export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditorProps> = ({
   templateId,
@@ -39,6 +111,12 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
   onChangePhotos,
   onChangePortfolioData,
   onToast,
+  searchQuery = '',
+  onClearSearch,
+  isWebDeveloper = false,
+  activeCardIdx = 0,
+  onSelectCard,
+  onFocusField,
 }) => {
   const siteConfig: PortfolioSiteConfig = useMemo(() => getPortfolioSiteConfig(templateId), [templateId]);
 
@@ -89,25 +167,41 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
         instagram: p.socialLinks?.instagram ?? 'https://instagram.com/',
       },
     };
-  }, [siteConfig, portfolioData]);
+  }, [siteConfig, portfolioData, templateId]);
 
-  // Track accordion open state per category
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    'Header & Badges': true,
-    'Hero & Typography': true,
-    'About & Bio': true,
-    'Event & Celebrant': true,
-    'Date, Time & Schedule': true,
-    'Venue & Location': true,
-    'Story & Invitation Note': true,
-    'RSVP & WhatsApp Confirmation': true,
-    'Services & Skills': false,
-    'Showcases & Projects': false,
-    'Contact & Footer': true,
-  });
+  // Group siteConfig.fields by category
+  const categories = useMemo(() => {
+    const map: Record<string, SiteField[]> = {};
+    siteConfig.fields.forEach((f) => {
+      if (!map[f.category]) map[f.category] = [];
+      map[f.category].push(f);
+    });
+    return map;
+  }, [siteConfig]);
+
+  const activeCategoryNames = useMemo(
+    () => CATEGORY_ORDER.filter((catName) => categories[catName] && categories[catName].length > 0),
+    [categories]
+  );
+
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const [expandedMore, setExpandedMore] = useState<Record<string, boolean>>({});
+  const [avatarStep, setAvatarStep] = useState<1 | 2 | 3 | 4>(4);
+
+  // Open only the first category by default per template
+  useEffect(() => {
+    const first = activeCategoryNames[0];
+    setOpenSections(first ? { [first]: true } : {});
+    setExpandedMore({});
+    setAvatarStep(4);
+  }, [templateId, activeCategoryNames]);
 
   const toggleSection = (cat: string) => {
     setOpenSections((prev) => ({ ...prev, [cat]: !prev[cat] }));
+  };
+
+  const toggleShowMore = (cat: string) => {
+    setExpandedMore((prev) => ({ ...prev, [cat]: !prev[cat] }));
   };
 
   const [isProcessingImg, setIsProcessingImg] = useState(false);
@@ -223,6 +317,7 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
       onToast('Failed to load image file.');
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleRestoreDefaultImage = () => {
@@ -236,97 +331,264 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
     onToast('Restored default original template artwork!');
   };
 
-  // Group siteConfig.fields by category
-  const categories = useMemo(() => {
-    const map: Record<string, typeof siteConfig.fields> = {};
-    siteConfig.fields.forEach((f) => {
-      if (!map[f.category]) map[f.category] = [];
-      map[f.category].push(f);
-    });
-    return map;
-  }, [siteConfig]);
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const isSearching = normalizedQuery.length > 0;
 
-  const categoryOrder = [
-    'Header & Badges',
-    'Hero & Typography',
-    'About & Bio',
-    'Services & Skills',
-    'Showcases & Projects',
-    'Contact & Footer',
-    'Event & Celebrant',
-    'Date, Time & Schedule',
-    'Venue & Location',
-    'Story & Invitation Note',
-    'RSVP & WhatsApp Confirmation',
-  ];
+  const hasSocialLinks =
+    templateId === '3d-in-motion-portfolio' ||
+    templateId === 'alex-3d-designer-portfolio' ||
+    templateId === 'motion-designer-portfolio' ||
+    templateId === 'emiway-minecraft-portfolio';
 
-  const categoryIcons: Record<string, string> = {
-    'Header & Badges': '🏷️',
-    'Hero & Typography': '✨',
-    'About & Bio': '👤',
-    'Services & Skills': '🛠️',
-    'Showcases & Projects': '🎨',
-    'Contact & Footer': '📬',
-    'Event & Celebrant': '🎂',
-    'Date, Time & Schedule': '📅',
-    'Venue & Location': '📍',
-    'Story & Invitation Note': '💌',
-    'RSVP & WhatsApp Confirmation': '📲',
+  const socialKeywords =
+    templateId === 'emiway-minecraft-portfolio'
+      ? 'social link community youtube discord instagram'
+      : templateId === '3d-in-motion-portfolio'
+      ? 'social link instagram behance artstation linkedin'
+      : 'social link instagram';
+
+  const matchingCategories = useMemo(() => {
+    return activeCategoryNames
+      .map((catName, originalIdx) => {
+        const allFields = categories[catName] || [];
+        const catTitle = CATEGORY_TITLES[catName] || catName;
+        const catSocialMatch =
+          catName === 'Contact & Footer' &&
+          hasSocialLinks &&
+          socialKeywords.includes(normalizedQuery);
+
+        const matchingFields = !isSearching
+          ? allFields
+          : allFields.filter((f) => {
+              const helper = getFieldHelperText(f) || '';
+              return (
+                f.label.toLowerCase().includes(normalizedQuery) ||
+                f.key.toLowerCase().includes(normalizedQuery) ||
+                helper.toLowerCase().includes(normalizedQuery) ||
+                catTitle.toLowerCase().includes(normalizedQuery)
+              );
+            });
+
+        if (isSearching && matchingFields.length === 0 && !catSocialMatch) {
+          return null;
+        }
+
+        return {
+          catName,
+          catTitle,
+          sectionNumber: originalIdx + 1,
+          allFields,
+          matchingFields,
+          catSocialMatch,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [activeCategoryNames, categories, hasSocialLinks, isSearching, normalizedQuery, socialKeywords]);
+
+  const avatarInfo = TEMPLATE_AVATAR_PROMPTS[templateId];
+  const refImg =
+    TEMPLATE_REFERENCE_IMAGES[templateId] ||
+    siteConfig.previewPoster ||
+    (templateId === 'web-developer-portfolio' ? DEFAULT_CHARACTER_1_IMG : '');
+  const isWebDevAvatar = templateId === 'web-developer-portfolio';
+  const card2Info = isWebDevAvatar ? TEMPLATE_AVATAR_PROMPTS['web-developer-portfolio-card2'] : null;
+  const card2Ref = isWebDevAvatar ? TEMPLATE_REFERENCE_IMAGES['web-developer-portfolio-card2'] || '' : '';
+
+  const showAiAvatarCard =
+    siteConfig.hasImages &&
+    Boolean(avatarInfo) &&
+    (!isSearching ||
+      'ai avatar face swap png chatgpt gemini upload image'.includes(normalizedQuery));
+
+  const showPlainImageCard =
+    siteConfig.hasImages &&
+    !avatarInfo &&
+    (!isSearching || 'template artwork photo image upload png'.includes(normalizedQuery));
+
+  const renderFieldInput = (f: SiteField) => {
+    const currentVal = safeData.defaultTexts?.[f.key] ?? '';
+    const helper = getFieldHelperText(f);
+    const displayLabel = formatFieldLabel(f.label);
+
+    return (
+      <div key={f.key} className="min-w-0 space-y-1.5">
+        <label className="block text-xs font-semibold text-zinc-800 leading-snug">
+          {displayLabel}
+        </label>
+
+        {f.isMultiline ? (
+          <textarea
+            rows={2}
+            value={currentVal}
+            onFocus={() => onFocusField?.({ key: f.key, label: displayLabel })}
+            onBlur={() => onFocusField?.(null)}
+            onChange={(e) => handleFieldChange(f.key, e.target.value)}
+            className="w-full min-w-0 text-[13px] px-3 py-2 bg-white border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-zinc-900 resize-none transition"
+            placeholder={siteConfig.defaultTexts[f.key] || ''}
+          />
+        ) : (
+          <input
+            type="text"
+            value={currentVal}
+            onFocus={() => onFocusField?.({ key: f.key, label: displayLabel })}
+            onBlur={() => onFocusField?.(null)}
+            onChange={(e) => handleFieldChange(f.key, e.target.value)}
+            className="w-full min-w-0 text-[13px] px-3 py-2 bg-white border border-zinc-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-zinc-900 transition"
+            placeholder={siteConfig.defaultTexts[f.key] || ''}
+          />
+        )}
+
+        {helper && (
+          <span className="text-[11px] text-zinc-500 block leading-snug">{helper}</span>
+        )}
+      </div>
+    );
+  };
+
+  const renderSocialLinksBlock = () => {
+    if (
+      templateId !== '3d-in-motion-portfolio' &&
+      templateId !== 'alex-3d-designer-portfolio' &&
+      templateId !== 'motion-designer-portfolio' &&
+      templateId !== 'emiway-minecraft-portfolio'
+    ) {
+      return null;
+    }
+
+    const socialItems: Array<{ key: keyof NonNullable<PortfolioData['socialLinks']>; label: string; placeholder: string }> =
+      templateId === 'emiway-minecraft-portfolio'
+        ? [
+            { key: 'youtube', label: 'YouTube', placeholder: 'https://youtube.com/@channel' },
+            { key: 'discord', label: 'Discord', placeholder: 'https://discord.gg/server' },
+            { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/profile' },
+          ]
+        : templateId === '3d-in-motion-portfolio'
+        ? [
+            { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourprofile' },
+            { key: 'behance', label: 'Behance', placeholder: 'https://behance.net/yourprofile' },
+            { key: 'artstation', label: 'ArtStation', placeholder: 'https://artstation.com/yourprofile' },
+            { key: 'linkedin', label: 'LinkedIn', placeholder: 'https://linkedin.com/in/yourprofile' },
+          ]
+        : [
+            { key: 'instagram', label: 'Instagram', placeholder: 'https://instagram.com/yourprofile' },
+          ];
+
+    return (
+      <div className="border-t border-zinc-100 pt-3 space-y-2">
+        <span className="text-[11px] font-semibold text-zinc-500 block">
+          {templateId === 'emiway-minecraft-portfolio'
+            ? 'Gamer social & community links'
+            : 'Social handles & links'}
+        </span>
+        <div className="space-y-2">
+          {socialItems.map((item) => (
+            <div key={item.key} className="flex items-center gap-2 min-w-0">
+              <span className="w-[72px] shrink-0 text-[11px] text-zinc-500 font-medium truncate">
+                {item.label}
+              </span>
+              <input
+                type="text"
+                value={safeData.socialLinks?.[item.key] ?? ''}
+                onChange={(e) => handleSocialChange(item.key, e.target.value)}
+                className="flex-1 min-w-0 w-full text-xs px-3 py-1.5 bg-white border border-zinc-200 rounded-xl text-zinc-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                placeholder={item.placeholder}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const stepPromptText: Record<1 | 2 | 3 | 4, string> = {
+    1: 'Copy the AI prompt for this template',
+    2: 'Paste the prompt + your face photo in ChatGPT or Gemini',
+    3: 'Download the generated transparent PNG image',
+    4: 'Upload the PNG you made in ChatGPT or Gemini',
   };
 
   return (
-    <div className="w-full text-zinc-900 font-sans space-y-3.5">
-      {/* Site Identity Summary Pill */}
-      <div className="p-3 bg-zinc-50 border border-zinc-200/80 rounded-lg flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-xs font-semibold text-zinc-900">{siteConfig.name}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-white border border-zinc-200 text-zinc-600">
-            {siteConfig.hasImages ? '✓ Has Images' : 'No Images'}
-          </span>
-          <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Live Synced
-          </span>
-        </div>
-      </div>
+    <div className="w-full text-zinc-900 font-sans space-y-3 min-w-0">
+      {/* Hidden shared file input for avatar / template artwork */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleImageUpload}
+        className="hidden"
+      />
 
-      {/* Render only the categories that actually exist for this template with sequential numbering (1, 2, 3...) */}
-      {categoryOrder
-        .filter((catName) => categories[catName] && categories[catName].length > 0)
-        .map((catName, activeIdx) => {
-          const fields = categories[catName];
-          const isOpen = openSections[catName] ?? true;
-          const icon = categoryIcons[catName] || '📄';
-
-          return (
-            <div
-              key={catName}
-              className="border border-zinc-200 rounded-lg bg-white overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+      {/* Web Developer Portfolio Card 1 / Card 2 Switcher (Mobile; Desktop has it in Top Bar) */}
+      {isWebDeveloper && onSelectCard && (
+        <div className="lg:hidden bg-white rounded-2xl border border-zinc-200/80 p-2.5 flex items-center justify-between gap-2 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <span className="text-xs font-semibold text-zinc-700 pl-1">Active slide</span>
+          <div className="inline-flex items-center bg-zinc-100 p-0.5 rounded-xl border border-zinc-200/80">
+            <button
+              type="button"
+              onClick={() => onSelectCard(0)}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activeCardIdx === 0
+                  ? 'bg-white text-zinc-900 shadow-sm'
+                  : 'text-zinc-500 hover:text-zinc-900'
+              }`}
             >
-              {/* Category Accordion Header */}
-              <button
-                type="button"
-                onClick={() => toggleSection(catName)}
-                className="w-full px-4 py-3 flex items-center justify-between text-left bg-zinc-50/70 hover:bg-zinc-50 transition border-b border-zinc-100 cursor-pointer"
-              >
-                <div className="flex items-center space-x-2.5">
-                  <span className="w-5 h-5 rounded bg-zinc-900 text-white text-[10px] font-semibold flex items-center justify-center">
-                    {activeIdx + 1}
-                  </span>
-                <div>
-                  <h2 className="text-xs font-semibold text-zinc-900 uppercase tracking-wide flex items-center gap-1.5">
-                    <span>{icon}</span> {catName}
-                  </h2>
-                  <p className="text-[10px] text-zinc-500">
-                    {fields.length} {fields.length === 1 ? 'control' : 'controls'} for {siteConfig.name}
-                  </p>
-                </div>
+              Card 1
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectCard(1)}
+              className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                activeCardIdx === 1
+                  ? 'bg-white text-zinc-900 shadow-sm'
+                  : 'text-zinc-500 hover:text-zinc-900'
+              }`}
+            >
+              Card 2
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Numbered Collapsible Category Cards */}
+      {matchingCategories.map(({ catName, catTitle, sectionNumber, allFields, matchingFields }) => {
+        const isOpen = isSearching ? true : (openSections[catName] ?? false);
+        const isShowingAll = isSearching || Boolean(expandedMore[catName]);
+        const hasMoreFields = !isSearching && matchingFields.length > 3;
+        const visibleFields =
+          hasMoreFields && !isShowingAll ? matchingFields.slice(0, 3) : matchingFields;
+        const hiddenCount = matchingFields.length - visibleFields.length;
+        const fieldRows = groupFieldsIntoRows(visibleFields);
+        const showSocialsInBody =
+          catName === 'Contact & Footer' &&
+          hasSocialLinks &&
+          (!hasMoreFields || isShowingAll || isSearching);
+
+        return (
+          <div
+            key={catName}
+            className="bg-white rounded-2xl border border-zinc-200/80 overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.02)]"
+          >
+            {/* Category Accordion Header */}
+            <button
+              type="button"
+              onClick={() => toggleSection(catName)}
+              aria-expanded={isOpen}
+              className="w-full px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 text-left bg-white hover:bg-zinc-50/70 transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <span className="w-7 h-7 rounded-lg bg-zinc-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  {sectionNumber}
+                </span>
+                <span className="text-[13.5px] font-semibold text-zinc-900 truncate">
+                  {catTitle}
+                </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-600 text-[11px] font-medium whitespace-nowrap">
+                  {allFields.length} {allFields.length === 1 ? 'field' : 'fields'}
+                </span>
                 <svg
-                  className={`w-4 h-4 text-zinc-500 transform transition-transform duration-200 ${
+                  className={`w-4 h-4 text-zinc-500 transition-transform duration-200 ${
                     isOpen ? 'rotate-180' : ''
                   }`}
                   fill="none"
@@ -340,141 +602,32 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
 
             {/* Category Accordion Body */}
             {isOpen && (
-              <div className="p-3.5 space-y-3 block bg-white">
-                {fields.map((f) => {
-                  const currentVal = safeData.defaultTexts?.[f.key] ?? '';
-
-                  return (
-                    <div key={f.key} className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-xs font-medium text-zinc-800">
-                          {f.label}
-                        </label>
-                      </div>
-
-                      {f.isMultiline ? (
-                        <textarea
-                          rows={2}
-                          value={currentVal}
-                          onChange={(e) => handleFieldChange(f.key, e.target.value)}
-                          className="w-full text-xs px-3 py-1.5 bg-white border border-zinc-200 rounded-md focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-zinc-900 shadow-2xs resize-none"
-                          placeholder={siteConfig.defaultTexts[f.key] || ''}
-                        />
-                      ) : (
-                        <input
-                          type="text"
-                          value={currentVal}
-                          onChange={(e) => handleFieldChange(f.key, e.target.value)}
-                          className="w-full text-xs px-3 py-1.5 bg-white border border-zinc-200 rounded-md focus:outline-none focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900 text-zinc-900 shadow-2xs"
-                          placeholder={siteConfig.defaultTexts[f.key] || ''}
-                        />
-                      )}
-                      {f.description && (
-                        <span className="text-[10px] text-zinc-400 block">{f.description}</span>
-                      )}
+              <div className="px-3.5 sm:px-4 pb-4 pt-2 border-t border-zinc-100 space-y-3 bg-white">
+                {fieldRows.map((row, rowIdx) =>
+                  row.length === 2 ? (
+                    <div key={`${row[0].key}-${row[1].key}`} className="grid grid-cols-2 gap-2.5">
+                      {renderFieldInput(row[0])}
+                      {renderFieldInput(row[1])}
                     </div>
-                  );
-                })}
+                  ) : (
+                    <React.Fragment key={row[0].key || rowIdx}>
+                      {renderFieldInput(row[0])}
+                    </React.Fragment>
+                  )
+                )}
 
-                {/* Additional site-specific features within Contact & Footer */}
-                {catName === 'Contact & Footer' && (
-                  <>
-                    {/* Social links for 3D in Motion and Alex 3D */}
-                    {(templateId === '3d-in-motion-portfolio' || templateId === 'alex-3d-designer-portfolio' || templateId === 'motion-designer-portfolio') && (
-                      <div className="border-t border-zinc-100 pt-2.5 space-y-2">
-                        <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase block">
-                          Social Handles &amp; Links
-                        </span>
-                        <div className="grid grid-cols-1 gap-1.5">
-                          <div className="flex items-center gap-2">
-                            <span className="w-16 text-[10px] text-zinc-500 font-mono">Instagram</span>
-                            <input
-                              type="text"
-                              value={safeData.socialLinks?.instagram ?? ''}
-                              onChange={(e) => handleSocialChange('instagram', e.target.value)}
-                              className="flex-1 text-xs px-2 py-1 bg-white border border-zinc-200 rounded font-mono text-zinc-800 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900"
-                              placeholder="https://instagram.com/yourprofile"
-                            />
-                          </div>
-                          {templateId === '3d-in-motion-portfolio' && (
-                            <>
-                              <div className="flex items-center gap-2">
-                                <span className="w-16 text-[10px] text-zinc-500 font-mono">Behance</span>
-                                <input
-                                  type="text"
-                                  value={safeData.socialLinks?.behance ?? ''}
-                                  onChange={(e) => handleSocialChange('behance', e.target.value)}
-                                  className="flex-1 text-xs px-2 py-1 bg-white border border-zinc-200 rounded font-mono text-zinc-800 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900"
-                                  placeholder="https://behance.net/yourprofile"
-                                />
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <span className="w-16 text-[10px] text-zinc-500 font-mono">ArtStation</span>
-                                <input
-                                  type="text"
-                                  value={safeData.socialLinks?.artstation ?? ''}
-                                  onChange={(e) => handleSocialChange('artstation', e.target.value)}
-                                  className="flex-1 text-xs px-2 py-1 bg-white border border-zinc-200 rounded font-mono text-zinc-800 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900"
-                                  placeholder="https://artstation.com/yourprofile"
-                                />
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <span className="w-16 text-[10px] text-zinc-500 font-mono">LinkedIn</span>
-                                <input
-                                  type="text"
-                                  value={safeData.socialLinks?.linkedin ?? ''}
-                                  onChange={(e) => handleSocialChange('linkedin', e.target.value)}
-                                  className="flex-1 text-xs px-2 py-1 bg-white border border-zinc-200 rounded font-mono text-zinc-800 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900"
-                                  placeholder="https://linkedin.com/in/yourprofile"
-                                />
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    )}
+                {showSocialsInBody && renderSocialLinksBlock()}
 
-                    {/* Community Links for EMIWAY Minecraft */}
-                    {templateId === 'emiway-minecraft-portfolio' && (
-                      <div className="border-t border-zinc-100 pt-2.5 space-y-2">
-                        <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase block">
-                          Gamer Social &amp; Community Channels
-                        </span>
-                        <div className="grid grid-cols-1 gap-1.5">
-                          <div className="flex items-center gap-2">
-                            <span className="w-16 text-[10px] text-zinc-500 font-mono">YouTube</span>
-                            <input
-                              type="text"
-                              value={safeData.socialLinks?.youtube ?? ''}
-                              onChange={(e) => handleSocialChange('youtube', e.target.value)}
-                              className="flex-1 text-xs px-2 py-1 bg-white border border-zinc-200 rounded font-mono text-zinc-800 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900"
-                              placeholder="https://youtube.com/@channel"
-                            />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="w-16 text-[10px] text-zinc-500 font-mono">Discord</span>
-                            <input
-                              type="text"
-                              value={safeData.socialLinks?.discord ?? ''}
-                              onChange={(e) => handleSocialChange('discord', e.target.value)}
-                              className="flex-1 text-xs px-2 py-1 bg-white border border-zinc-200 rounded font-mono text-zinc-800 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900"
-                              placeholder="https://discord.gg/server"
-                            />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="w-16 text-[10px] text-zinc-500 font-mono">Instagram</span>
-                            <input
-                              type="text"
-                              value={safeData.socialLinks?.instagram ?? ''}
-                              onChange={(e) => handleSocialChange('instagram', e.target.value)}
-                              className="flex-1 text-xs px-2 py-1 bg-white border border-zinc-200 rounded font-mono text-zinc-800 focus:ring-1 focus:ring-zinc-900 focus:border-zinc-900"
-                              placeholder="https://instagram.com/profile"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </>
+                {hasMoreFields && (
+                  <button
+                    type="button"
+                    onClick={() => toggleShowMore(catName)}
+                    className="w-full pt-1 text-center text-[13px] font-semibold text-indigo-600 hover:text-indigo-700 transition cursor-pointer"
+                  >
+                    {isShowingAll
+                      ? 'Show fewer fields'
+                      : `Show ${hiddenCount} more ${hiddenCount === 1 ? 'field' : 'fields'}`}
+                  </button>
                 )}
               </div>
             )}
@@ -482,125 +635,142 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
         );
       })}
 
-      {/* Template Artwork / Avatar Section (Only when template has customizable avatar assets) */}
-      {siteConfig.hasImages && (
-        <div className="border border-zinc-200 rounded-lg bg-white overflow-hidden shadow-[0_1px_2px_rgba(0,0,0,0.02)] p-3 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
-              Template Artwork Asset
-            </span>
-            <span className="text-[10px] text-emerald-600 font-medium">Original Verified</span>
+      {/* Empty Search Result */}
+      {isSearching &&
+        matchingCategories.length === 0 &&
+        !showAiAvatarCard &&
+        !showPlainImageCard && (
+          <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 text-center space-y-2">
+            <p className="text-xs font-semibold text-zinc-800">
+              No fields match &ldquo;{searchQuery}&rdquo;
+            </p>
+            <p className="text-[11px] text-zinc-500">
+              Try searching for headline, nav, bio, link, or avatar.
+            </p>
+            {onClearSearch && (
+              <button
+                type="button"
+                onClick={onClearSearch}
+                className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-xs font-semibold text-zinc-800 cursor-pointer transition"
+              >
+                Clear search
+              </button>
+            )}
           </div>
-          <div className="p-2.5 bg-zinc-50 rounded-lg border border-zinc-200 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+        )}
+
+      {/* Template Photo Upload (for templates with images but no AI prompt, e.g. Sarah's 25th) */}
+      {showPlainImageCard && (
+        <div className="bg-white rounded-2xl border border-zinc-200/80 p-3.5 sm:p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[13.5px] font-semibold text-zinc-900">Template photo</h3>
+            <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-600 text-[11px] font-medium">
+              Optional
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-zinc-50 border border-zinc-200/80">
+            <div className="flex items-center gap-2.5 min-w-0">
               <img
-                src={safeData.customAvatarUrl || siteConfig.previewPoster || (templateId === 'web-developer-portfolio' ? DEFAULT_CHARACTER_1_IMG : '')}
+                src={safeData.customAvatarUrl || siteConfig.previewPoster || ''}
                 alt="Artwork Preview"
-                className="w-10 h-10 rounded-md object-contain bg-white border border-zinc-200 p-0.5"
+                className="w-10 h-10 rounded-lg object-cover bg-white border border-zinc-200 shrink-0"
               />
-              <div>
-                <span className="text-xs font-medium text-zinc-800 block">
-                  {safeData.customAvatarUrl ? 'Custom Uploaded' : 'Original Template Artwork'}
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-zinc-900 block truncate">
+                  {safeData.customAvatarUrl ? 'Custom photo uploaded' : 'Original template photo'}
                 </span>
-                <span className="text-[10px] text-zinc-400 block">
+                <span className="text-[11px] text-zinc-500 block truncate">
                   {siteConfig.imageSummary.split(',')[0]}
                 </span>
               </div>
             </div>
-
-            <div className="flex items-center gap-1.5">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
+            {safeData.customAvatarUrl && (
               <button
                 type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={isProcessingImg}
-                className="px-2.5 py-1 rounded text-xs font-medium bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-800 transition cursor-pointer"
+                onClick={handleRestoreDefaultImage}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 bg-white border border-zinc-200 cursor-pointer shrink-0"
               >
-                {isProcessingImg ? 'Uploading...' : 'Replace'}
+                Reset
               </button>
-              {safeData.customAvatarUrl && (
-                <button
-                  type="button"
-                  onClick={handleRestoreDefaultImage}
-                  className="px-2 py-1 rounded text-xs font-medium text-zinc-500 hover:text-zinc-800 transition cursor-pointer"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
+            )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={isProcessingImg}
+            className="w-full border-2 border-dashed border-zinc-200 hover:border-indigo-400 rounded-xl bg-zinc-50/40 hover:bg-indigo-50/20 py-5 px-4 text-center cursor-pointer transition disabled:opacity-50"
+          >
+            <span className="block text-[13px] font-semibold text-zinc-900">
+              {isProcessingImg ? 'Processing image...' : 'Upload PNG'}
+            </span>
+            <span className="block text-[11px] text-zinc-500 mt-0.5">
+              PNG, JPG or WebP · max 8 MB
+            </span>
+          </button>
         </div>
       )}
 
-      {/* ==========================================
-          🖼️ AI AVATAR FACE-SWAP & IMAGE UPLOAD SECTION
-          ========================================== */}
-      {siteConfig.hasImages && TEMPLATE_AVATAR_PROMPTS[templateId] && (() => {
-        const avatarInfo = TEMPLATE_AVATAR_PROMPTS[templateId];
-        const refImg = TEMPLATE_REFERENCE_IMAGES[templateId] || siteConfig.previewPoster || '';
-        const isWebDev = templateId === 'web-developer-portfolio';
-        const card2Info = isWebDev ? TEMPLATE_AVATAR_PROMPTS['web-developer-portfolio-card2'] : null;
-        const card2Ref = isWebDev ? (TEMPLATE_REFERENCE_IMAGES['web-developer-portfolio-card2'] || '') : '';
+      {/* AI Avatar & Face Swap Card (4-Step Interactive Flow) */}
+      {showAiAvatarCard && avatarInfo && (
+        <div className="bg-white rounded-2xl border border-zinc-200/80 p-3.5 sm:p-4 space-y-3 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[13.5px] font-semibold text-zinc-900">AI avatar &amp; face swap</h3>
+            <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-600 text-[11px] font-medium shrink-0">
+              Optional
+            </span>
+          </div>
 
-        return (
-          <div className="border border-indigo-200 rounded-lg bg-gradient-to-b from-indigo-50/60 to-white overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-            {/* Section Header */}
-            <div className="px-4 py-3 border-b border-indigo-100 bg-indigo-50/50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-md bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center">AI</span>
-                  <div>
-                    <h3 className="text-xs font-bold text-zinc-900 uppercase tracking-wide">🖼️ AI Avatar & Face Swap</h3>
-                    <p className="text-[10px] text-zinc-500">Create your personalized 3D avatar with AI</p>
-                  </div>
-                </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200">
-                  ChatGPT / Gemini
-                </span>
-              </div>
-            </div>
+          {/* 4-Step Segmented Progress Bar */}
+          <div className="grid grid-cols-4 gap-1.5" role="tablist" aria-label="AI avatar steps">
+            {([1, 2, 3, 4] as const).map((step) => (
+              <button
+                key={step}
+                type="button"
+                role="tab"
+                aria-selected={avatarStep === step}
+                aria-label={`Step ${step} of 4`}
+                onClick={() => setAvatarStep(step)}
+                className="py-1.5 cursor-pointer group focus:outline-none"
+              >
+                <span
+                  className={`block h-1 w-full rounded-full transition-colors ${
+                    step <= avatarStep
+                      ? 'bg-[#4F46E5]'
+                      : 'bg-zinc-200 group-hover:bg-zinc-300'
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
 
-            <div className="p-3.5 space-y-3">
-              {/* How It Works Steps */}
-              <div className="bg-white rounded-lg border border-zinc-200 p-3">
-                <span className="text-[10px] font-bold tracking-wider text-zinc-400 uppercase block mb-2">How It Works</span>
-                <div className="space-y-1.5">
-                  <div className="flex items-start gap-2">
-                    <span className="w-4 h-4 rounded-full bg-indigo-100 text-indigo-700 text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
-                    <span className="text-[11px] text-zinc-700">Click <strong>"Copy Prompt"</strong> below to copy the AI prompt</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="w-4 h-4 rounded-full bg-indigo-100 text-indigo-700 text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
-                    <span className="text-[11px] text-zinc-700">Go to <strong>ChatGPT</strong> or <strong>Gemini</strong> → paste prompt + upload <strong>your face photo</strong></span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="w-4 h-4 rounded-full bg-indigo-100 text-indigo-700 text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
-                    <span className="text-[11px] text-zinc-700">Download the <strong>generated PNG</strong> image from AI</span>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold flex items-center justify-center shrink-0 mt-0.5">4</span>
-                    <span className="text-[11px] text-zinc-700">Come back here → <strong>upload your PNG</strong> below → <strong>Publish!</strong></span>
-                  </div>
-                </div>
-              </div>
+          {/* Active Step Header */}
+          <p className="text-xs leading-relaxed text-zinc-500">
+            <strong className="font-semibold text-zinc-900">Step {avatarStep} of 4</strong>
+            {' · '}
+            {stepPromptText[avatarStep]}
+          </p>
 
-              {/* Prompt Card 1 */}
-              <div className="bg-white rounded-lg border border-zinc-200 p-3 space-y-2">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={refImg}
-                    alt="Reference"
-                    className="w-12 h-12 rounded-lg object-cover bg-zinc-100 border border-zinc-200"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <span className="text-xs font-semibold text-zinc-900 block truncate">{avatarInfo.label}</span>
-                    <span className="text-[10px] text-zinc-500 block">{avatarInfo.description}</span>
+          {/* Step 1: Copy AI Prompt */}
+          {avatarStep === 1 && (
+            <div className="space-y-2.5">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 space-y-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {refImg && (
+                    <img
+                      src={refImg}
+                      alt="Reference"
+                      className="w-11 h-11 rounded-lg object-cover bg-white border border-zinc-200 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <span className="text-xs font-semibold text-zinc-900 block truncate">
+                      {avatarInfo.label}
+                    </span>
+                    <span className="text-[11px] text-zinc-500 block leading-snug">
+                      {avatarInfo.description}
+                    </span>
                   </div>
                 </div>
                 <button
@@ -608,28 +778,31 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
                   onClick={() => {
                     navigator.clipboard.writeText(avatarInfo.prompt);
                     onToast('✅ AI prompt copied! Paste it in ChatGPT or Gemini with your face photo.');
+                    setAvatarStep(2);
                   }}
-                  className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer shadow-sm"
+                  className="w-full py-2 px-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold transition cursor-pointer"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  </svg>
-                  Copy Prompt for ChatGPT / Gemini
+                  Copy prompt for ChatGPT / Gemini
                 </button>
               </div>
 
-              {/* Card 2 Prompt (only for Web Developer Portfolio) */}
-              {isWebDev && card2Info && (
-                <div className="bg-white rounded-lg border border-zinc-200 p-3 space-y-2">
-                  <div className="flex items-center gap-2.5">
-                    <img
-                      src={card2Ref}
-                      alt="Reference Card 2"
-                      className="w-12 h-12 rounded-lg object-cover bg-zinc-100 border border-zinc-200"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <span className="text-xs font-semibold text-zinc-900 block truncate">{card2Info.label}</span>
-                      <span className="text-[10px] text-zinc-500 block">{card2Info.description}</span>
+              {isWebDevAvatar && card2Info && (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 space-y-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {card2Ref && (
+                      <img
+                        src={card2Ref}
+                        alt="Reference Card 2"
+                        className="w-11 h-11 rounded-lg object-cover bg-white border border-zinc-200 shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-semibold text-zinc-900 block truncate">
+                        {card2Info.label}
+                      </span>
+                      <span className="text-[11px] text-zinc-500 block leading-snug">
+                        {card2Info.description}
+                      </span>
                     </div>
                   </div>
                   <button
@@ -637,95 +810,156 @@ export const StitchMinimalPortfolioEditor: React.FC<StitchMinimalPortfolioEditor
                     onClick={() => {
                       navigator.clipboard.writeText(card2Info.prompt);
                       onToast('✅ Card 2 prompt copied! Paste in ChatGPT or Gemini with your face photo.');
+                      setAvatarStep(2);
                     }}
-                    className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer shadow-sm"
+                    className="w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-black text-white text-xs font-semibold transition cursor-pointer"
                   >
-                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                    </svg>
-                    Copy Card 2 Prompt
+                    Copy Card 2 prompt
                   </button>
                 </div>
               )}
 
-              {/* Quick Open Links */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAvatarStep(4)}
+                  className="text-[11px] font-medium text-zinc-500 hover:text-zinc-800 cursor-pointer"
+                >
+                  Skip to upload
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAvatarStep(2)}
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  Next: Open AI →
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Step 2: Open ChatGPT or Gemini */}
+          {avatarStep === 2 && (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <a
                   href="https://chatgpt.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-[11px] font-semibold transition cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-900 text-xs font-semibold transition"
                 >
-                  <span>🤖</span> Open ChatGPT
+                  Open ChatGPT
                 </a>
                 <a
                   href="https://gemini.google.com"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold transition cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-900 text-xs font-semibold transition"
                 >
-                  <span>✨</span> Open Gemini
+                  Open Gemini
                 </a>
               </div>
+              <div className="flex items-center justify-between pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAvatarStep(1)}
+                  className="text-[11px] font-medium text-zinc-500 hover:text-zinc-800 cursor-pointer"
+                >
+                  ← Back to prompt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAvatarStep(3)}
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  Next: Download PNG →
+                </button>
+              </div>
+            </div>
+          )}
 
-              {/* Upload Generated Image */}
-              <div className="bg-gradient-to-b from-emerald-50/80 to-white rounded-lg border border-emerald-200 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold tracking-wider text-emerald-700 uppercase">
-                    Step 4: Upload Your AI-Generated Image
-                  </span>
-                  {safeData.customAvatarUrl && (
-                    <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
-                      ✓ Uploaded
-                    </span>
-                  )}
-                </div>
+          {/* Step 3: Download PNG tip */}
+          {avatarStep === 3 && (
+            <div className="space-y-2.5">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 text-xs text-zinc-600 leading-relaxed">
+                Save the generated avatar image as a transparent PNG on your device, then continue to upload it below.
+              </div>
+              <div className="flex items-center justify-between pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAvatarStep(2)}
+                  className="text-[11px] font-medium text-zinc-500 hover:text-zinc-800 cursor-pointer"
+                >
+                  ← Back
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAvatarStep(4)}
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  Next: Upload PNG →
+                </button>
+              </div>
+            </div>
+          )}
 
-                {safeData.customAvatarUrl && (
-                  <div className="flex items-center gap-2.5 p-2 bg-white rounded-md border border-emerald-200">
+          {/* Step 4: Upload PNG (Default view matching design) */}
+          {avatarStep === 4 && (
+            <div className="space-y-2.5">
+              {safeData.customAvatarUrl && (
+                <div className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <img
                       src={safeData.customAvatarUrl}
                       alt="Your custom avatar"
-                      className="w-14 h-14 rounded-md object-contain bg-zinc-50 border border-zinc-100"
+                      className="w-10 h-10 rounded-lg object-contain bg-white border border-emerald-200 shrink-0"
                     />
-                    <div className="flex-1">
-                      <span className="text-xs font-medium text-zinc-800 block">Your Custom Avatar</span>
-                      <span className="text-[10px] text-emerald-600 block">Live on your site! Publish to go live.</span>
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-zinc-900 block truncate">
+                        Custom avatar uploaded
+                      </span>
+                      <span className="text-[11px] text-emerald-700 block truncate">
+                        Live on your site
+                      </span>
                     </div>
                   </div>
-                )}
-
-                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isProcessingImg}
-                    className="flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer shadow-sm disabled:opacity-50"
+                    onClick={handleRestoreDefaultImage}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-900 bg-white border border-zinc-200 cursor-pointer shrink-0"
                   >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                    </svg>
-                    {isProcessingImg ? 'Processing...' : 'Upload PNG Image'}
+                    Reset
                   </button>
-                  {safeData.customAvatarUrl && (
-                    <button
-                      type="button"
-                      onClick={handleRestoreDefaultImage}
-                      className="px-3 py-2.5 rounded-lg text-xs font-medium text-zinc-500 hover:text-zinc-800 bg-white border border-zinc-200 hover:bg-zinc-50 transition cursor-pointer"
-                    >
-                      Reset
-                    </button>
-                  )}
                 </div>
+              )}
 
-                <p className="text-[10px] text-zinc-400 text-center">
-                  Supports PNG, JPG, WebP · Max 8MB · Transparent PNG recommended
-                </p>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isProcessingImg}
+                className="w-full border-2 border-dashed border-zinc-200 hover:border-indigo-400 rounded-xl bg-zinc-50/40 hover:bg-indigo-50/20 py-5 px-4 text-center cursor-pointer transition disabled:opacity-50"
+              >
+                <span className="block text-[13px] font-semibold text-zinc-900">
+                  {isProcessingImg ? 'Processing image...' : 'Upload PNG'}
+                </span>
+                <span className="block text-[11px] text-zinc-500 mt-0.5">
+                  PNG, JPG or WebP · max 8 MB
+                </span>
+              </button>
+
+              <div className="flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setAvatarStep(1)}
+                  className="text-[11px] font-medium text-zinc-400 hover:text-indigo-600 transition cursor-pointer"
+                >
+                  Need an AI prompt? View Step 1
+                </button>
               </div>
             </div>
-          </div>
-        );
-      })()}
+          )}
+        </div>
+      )}
     </div>
   );
 };
